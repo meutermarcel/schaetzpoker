@@ -10,6 +10,21 @@ Ein Familienspiel aus Schätzfragen und Poker. Alle tippen geheim eine Schätzun
 
 Die Handys können im WLAN oder über mobile Daten mitspielen. Der große Bildschirm muss die ganze Zeit offen bleiben, denn dort läuft das Spiel.
 
+## Eigene Seite auf Render.com (gratis Server)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/meutermarcel/schaetzpoker)
+
+1. Auf den Knopf oben klicken und mit GitHub bei Render anmelden. Das ist kostenlos, eine Kreditkarte ist für den Free-Plan nicht nötig.
+2. **„Apply“** bzw. **„Deploy Blueprint“** klicken. Render liest `render.yaml` und startet den Python-Server aus `laptop-version/`.
+3. Nach 1–2 Minuten ist die Seite unter `https://schaetzpoker-xxxx.onrender.com` erreichbar. Die genaue Adresse steht im Render-Dashboard.
+   - Großer Bildschirm: `https://…onrender.com/tv`
+   - Handys: QR-Code auf dem großen Bildschirm scannen.
+
+Hinweise zum Gratis-Plan:
+- Nach 15 Minuten ohne Besuch schläft der Server ein, und das erste Öffnen dauert dann bis zu einer Minute. Öffne `/tv` deshalb ein paar Minuten vor dem Spiel. Solange der große Bildschirm offen ist, bleibt der Server wach.
+- Schläft der Server ein, ist der Spielstand weg. Während des Spiels passiert das nicht.
+- Der erste Bildschirm, der `/tv` öffnet, wird Spielleitung. Ein anderer Bildschirm kann die Leitung auf Nachfrage übernehmen.
+
 ## Ablauf einer Frage
 
 1. Alle schätzen geheim auf dem Handy.
@@ -22,7 +37,7 @@ Die Handys können im WLAN oder über mobile Daten mitspielen. Der große Bildsc
 | Ordner | Was |
 |---|---|
 | `/` | Website-Version für GitHub Pages: `index.html` ist der große Bildschirm, `play.html` das Handy |
-| `laptop-version/` | Version mit kleinem Python-Server für das Heimnetz (ohne Internet spielbar) |
+| `laptop-version/` | Python-Server: läuft auf dem Laptop im Heimnetz (ohne Internet) oder auf Render.com (`render.yaml`) |
 | `einzelgeraet/` | Erste Version: ein Gerät, das herumgereicht wird |
 
 ### Technik der Website

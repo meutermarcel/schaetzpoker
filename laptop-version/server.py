@@ -44,7 +44,11 @@ def fresh():
     return {"phase": "lobby", "settings": default_settings(), "players": [],
             "deck": [], "qi": -1, "dealer": -1, "sbi": -1, "bbi": -1,
             "cb": 0, "minr": 0, "cur": -1, "stage": 0, "result": None,
-            "events": [], "seq": 0, "nextId": 1}
+            "events": [], "seq": 0, "nextId": 1, "hostKey": ""}
+
+
+# Im Internet (z. B. Render.com): öffentliche Adresse; Spielleitung nur mit Schlüssel
+PUBLIC_URL = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
 
 
 S = fresh()
@@ -357,7 +361,7 @@ def view(pid, local):
          "deckLen": len(S["deck"]), "stage": S["stage"], "cb": S["cb"], "pot": pot,
          "cur": idof(S["cur"]) if ph == "bet" else None, "dealer": idof(S["dealer"]),
          "sb": idof(S["sbi"]), "bb": idof(S["bbi"]), "blinds": [sb, bb],
-         "result": S["result"], "url": URL, "canUndo": bool(HISTORY),
+         "result": S["result"], "url": URL, "public": bool(PUBLIC_URL), "canUndo": bool(HISTORY),
          "players": [{"id": p["id"], "name": p["name"], "color": p["color"], "coins": p["coins"],
                       "bet": p["bet"], "total": p["total"], "folded": p["folded"],
                       "allin": p["allin"], "out": p["out"], "left": p["left"],
@@ -389,7 +393,8 @@ def view(pid, local):
 def broadcast():
     for c in list(CLIENTS):
         try:
-            c["q"].put_nowait(json.dumps(view(c["pid"], c["local"]), ensure_ascii=False))
+            host = c["local"] or (c["key"] and c["key"] == S.get("hostKey"))
+            c["q"].put_nowait(json.dumps(view(c["pid"], host), ensure_ascii=False))
         except Exception:
             pass
 
@@ -566,9 +571,9 @@ def handle(body, local):
         S.update(phase="lobby", deck=[], qi=-1, dealer=-1, sbi=-1, bbi=-1, cur=-1, stage=0, result=None)
         event("lobby", text="Neue Runde – alle zurück in die Lobby")
     elif t == "reset":
-        seq = S["seq"]
+        seq, key = S["seq"], S.get("hostKey", "")
         S = fresh()
-        S["seq"] = seq
+        S["seq"], S["hostKey"] = seq, key
         HISTORY.clear()
         event("reset", text="Alles zurückgesetzt")
     return None
@@ -585,7 +590,11 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def is_local(self):
-        return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+        # Im Internet zählt nur der Schlüssel, nie die Adresse
+        return not PUBLIC_URL and self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+    def is_host(self, key):
+        return self.is_local() or bool(key and key == S.get("hostKey"))
 
     def send_json(self, obj, code=200):
         b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -600,6 +609,8 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/api/events":
             return self.events(parse_qs(u.query))
+        if u.path == "/healthz":
+            return self.send_json({"ok": True})
         name = {"/": "play.html", "/tv": "tv.html"}.get(u.path, u.path.lstrip("/"))
         fp = os.path.normpath(os.path.join(STATIC, name))
         if not fp.startswith(STATIC + os.sep) or not os.path.isfile(fp):
@@ -624,6 +635,18 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError):
             return self.send_json({"error": "Ungültige Anfrage"}, 400)
         with LOCK:
+            if u.path == "/api/claim":
+                # Großer Bildschirm will Spielleitung sein
+                key = str(body.get("key") or "")
+                if self.is_local() and not S["hostKey"]:
+                    S["hostKey"] = secrets.token_urlsafe(16)
+                if not S["hostKey"] or body.get("force"):
+                    S["hostKey"] = secrets.token_urlsafe(16)
+                    changed()
+                    return self.send_json({"key": S["hostKey"]})
+                if key == S["hostKey"] or self.is_local():
+                    return self.send_json({"key": S["hostKey"]})
+                return self.send_json({"taken": True})
             if u.path == "/api/join":
                 rejoin = body.get("rejoin")
                 if rejoin is not None:
@@ -640,7 +663,7 @@ class Handler(BaseHTTPRequestHandler):
                 changed()
                 return self.send_json({"token": p["token"], "id": p["id"]})
             if u.path == "/api/act":
-                err = handle(body, self.is_local())
+                err = handle(body, self.is_host(body.get("hostKey")))
                 changed()
                 return self.send_json({"error": err} if err else {"ok": True})
         self.send_error(404)
@@ -656,7 +679,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
         q = queue.Queue()
-        c = {"q": q, "pid": pid, "local": self.is_local()}
+        c = {"q": q, "pid": pid, "local": self.is_local(), "key": (qs.get("hostkey") or [""])[0]}
         with LOCK:
             CLIENTS.append(c)
             broadcast()
@@ -715,12 +738,13 @@ def main():
         print("Kein freier Port gefunden.")
         sys.exit(1)
     srv.daemon_threads = True
-    URL = f"http://{lan_ip()}:{port}/"
-    print("\n  Schätz-Poker läuft!\n")
-    print(f"  Großer Bildschirm:  http://localhost:{port}/tv")
-    print(f"  Handys (gleiches WLAN):  {URL}\n")
-    print("  Fenster offen lassen. Beenden mit Strg+C.\n")
-    if "--kein-browser" not in sys.argv:
+    URL = (PUBLIC_URL + "/") if PUBLIC_URL else f"http://{lan_ip()}:{port}/"
+    print("\n  Schätz-Poker läuft!\n", flush=True)
+    print(f"  Großer Bildschirm:  {URL}tv" if PUBLIC_URL else f"  Großer Bildschirm:  http://localhost:{port}/tv")
+    print(f"  Handys:  {URL}\n", flush=True)
+    if not PUBLIC_URL:
+        print("  Fenster offen lassen. Beenden mit Strg+C.\n", flush=True)
+    if "--kein-browser" not in sys.argv and not PUBLIC_URL:
         threading.Timer(1.0, lambda: webbrowser.open(f"http://localhost:{port}/tv")).start()
     try:
         srv.serve_forever()

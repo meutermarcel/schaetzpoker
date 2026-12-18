@@ -146,7 +146,7 @@ body{overflow:hidden}
 <div class="aurora"></div>
 <main id="stage"><div class="lobby"><div><p class="kicker">Heiligabend-Edition</p><h1 class="display gradtext">Schätz-Poker</h1><p class="lead">Verbinde mit dem Spiel …</p></div></div></main>
 <div id="hb"></div>
-<div id="conn">Verbindung zum Spiel unterbrochen – ist das schwarze Fenster noch offen?</div>
+<div id="conn">Verbindung zum Spiel unterbrochen – einen Moment …</div>
 <script src="/common.js"></script>
 <script>
 {
@@ -154,7 +154,8 @@ const stage = $('#stage');
 let V = null, built = '', seen = -1, revealed = false, sdTimers = [], hbKey = '', tbKey = '', qrDrawn = '', setOpen = false;
 const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/></svg>';
 const seatEl = id => $(`.seat[data-id="${id}"]`);
-const act = (type, extra = {}) => post('/api/act', { type, ...extra }).then(r => { if (r.error) island(r.error); });
+let HK = ''; try { HK = localStorage.getItem('sp-hostkey') || ''; } catch (e) { }
+const act = (type, extra = {}) => post('/api/act', { type, hostKey: HK, ...extra }).then(r => { if (r.error) island(r.error); });
 const STREETS = ['Setzrunde 1 · noch ohne Hinweis', 'Setzrunde 2 · nach Hinweis 1', 'Setzrunde 3 · nach Hinweis 2', 'Letzte Setzrunde · Antwort ist bekannt'];
 
 /* ---------- Lobby ---------- */
@@ -164,7 +165,7 @@ function buildLobby(v) {
       <p class="kicker rise">Heiligabend-Edition</p>
       <h1 class="display gradtext rise d1">Schätz-Poker</h1>
       <p class="lead rise d2">Alle schätzen geheim auf dem Handy, setzen Coins und bekommen nach und nach Hinweise. Wer am Ende noch drin ist und am nächsten liegt, gewinnt den Pot.</p>
-      <div class="joincard glass rise d3"><div class="qr" id="qr"></div><div><h3>Mit dem Handy mitspielen</h3><p class="url" id="url"></p><p class="sub">Kamera auf den Code richten oder die Adresse im Browser eingeben. Alle müssen im selben WLAN sein.</p></div></div>
+      <div class="joincard glass rise d3"><div class="qr" id="qr"></div><div><h3>Mit dem Handy mitspielen</h3><p class="url" id="url"></p><p class="sub" id="joinhint">Kamera auf den Code richten oder die Adresse im Browser eingeben. Alle müssen im selben WLAN sein.</p></div></div>
     </div>
     <div class="lp rise d2">
       <h2>Mitspieler <span class="cnt num" id="pc">0</span></h2>
@@ -176,7 +177,8 @@ function buildLobby(v) {
 }
 function drawQR(v) {
   const el = $('#qr'); if (!el || qrDrawn === v.url) return;
-  $('#url').textContent = v.url.replace(/\/$/, '');
+  $('#url').textContent = v.url.replace(/^https:\/\//, '').replace(/\/$/, '');
+  if (v.public) $('#joinhint').textContent = 'Kamera auf den Code richten oder die Adresse im Browser eingeben. Geht im WLAN und über mobile Daten.';
   if (!window.QRCode) { el.textContent = 'QR-Code braucht Internet – bitte die Adresse eintippen'; return; }
   el.innerHTML = ''; qrDrawn = v.url;
   new QRCode(el, { text: v.url, width: 512, height: 512, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.M });
@@ -434,13 +436,35 @@ function render() {
   else if (v.phase === 'showdown') patchSeats(v, !revealed);
   hostbar(v);
 }
-let connT;
-connect('/api/events?role=tv', v => {
-  const first = !V; V = v; render();
-  if (first) { seen = v.seq; return; }
-  const evs = (v.events || []).filter(e => e.seq > seen); seen = Math.max(seen, v.seq);
-  evs.forEach((e, k) => setTimeout(() => fx(e), k * 450));
-}, ok => { clearTimeout(connT); if (ok) $('#conn').style.display = 'none'; else connT = setTimeout(() => $('#conn').style.display = 'block', 2500); });
+let connT, conn = null;
+function listen() {
+  conn && conn.close();
+  conn = connect('/api/events?role=tv&hostkey=' + encodeURIComponent(HK), v => {
+    const first = !V; V = v; render();
+    if (first) { seen = v.seq; return; }
+    const evs = (v.events || []).filter(e => e.seq > seen); seen = Math.max(seen, v.seq);
+    evs.forEach((e, k) => setTimeout(() => fx(e), k * 450));
+  }, ok => { clearTimeout(connT); if (ok) $('#conn').style.display = 'none'; else connT = setTimeout(() => $('#conn').style.display = 'block', 2500); });
+}
+/* Spielleitung beanspruchen: dieser Bildschirm bekommt einen geheimen Schlüssel */
+async function claim(force) {
+  const r = await post('/api/claim', { key: HK, force: !!force });
+  if (r.key) { HK = r.key; try { localStorage.setItem('sp-hostkey', HK); } catch (e) { } listen(); return; }
+  if (r.taken) {
+    const bg = document.createElement('div'); bg.className = 'sheet-bg';
+    bg.innerHTML = `<div class="sheet"><div class="grab"></div><h2>Ein anderer Bildschirm leitet das Spiel</h2><p class="sub" style="margin:.4rem 0 1rem">Das Spiel wurde schon an einem anderen Gerät gestartet. Du kannst hier zuschauen oder die Spielleitung auf diesen Bildschirm holen. Der andere Bildschirm kann dann nichts mehr steuern.</p><div class="btnrow"><button class="btn primary" data-claim>Spielleitung hierher holen</button><button class="btn" data-watch>Nur zuschauen</button></div></div>`;
+    document.body.appendChild(bg);
+    bg.addEventListener('click', e => {
+      if (e.target.closest('[data-claim]')) { bg.remove(); claim(true); }
+      else if (e.target.closest('[data-watch]') || e.target === bg) { bg.remove(); listen(); }
+    });
+    return;
+  }
+  island(r.error || 'Keine Verbindung zum Spiel'); setTimeout(() => claim(force), 3000);
+}
+claim(false);
+// Gratis-Server schlafen nach 15 Minuten ohne Besuch ein – der große Bildschirm hält ihn wach
+setInterval(() => fetch('/healthz', { cache: 'no-store' }).catch(() => { }), 4 * 60 * 1000);
 
 document.addEventListener('click', e => {
   Sound.unlock();

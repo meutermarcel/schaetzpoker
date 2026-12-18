@@ -12,7 +12,7 @@ async function post(path, body) {
   try {
     const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return await r.json();
-  } catch (e) { return { error: 'Keine Verbindung zum Spiel. Ist der Laptop noch an?' }; }
+  } catch (e) { return { error: 'Keine Verbindung zum Spiel. Bitte gleich nochmal versuchen.' }; }
 }
 
 function connect(url, onState, onConn) {

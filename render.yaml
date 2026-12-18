@@ -1,0 +1,12 @@
+# Render.com-Blueprint: startet die Python-Version (laptop-version) als gratis Web-Service.
+# Einrichten: https://render.com/deploy?repo=https://github.com/meutermarcel/schaetzpoker
+services:
+  - type: web
+    name: schaetzpoker
+    runtime: python
+    plan: free
+    rootDir: laptop-version
+    buildCommand: echo "Keine Pakete nötig"
+    startCommand: python server.py --kein-browser
+    healthCheckPath: /healthz
+    autoDeploy: true
