@@ -44,6 +44,6 @@ Hinweise zum Gratis-Plan:
 
 - `engine.js`: Spielregeln. Sie laufen im Browser des großen Bildschirms, und der Spielstand wird dort gespeichert.
 - `net.js`: Verbindung über einen öffentlichen MQTT-Broker (HiveMQ, Ersatz EMQX). Jedes Spiel hat einen eigenen Code. Jedes Handy bekommt seine eigene, geheime Ansicht, deshalb sieht niemand die Schätzungen der anderen vor der Auflösung.
-- `fragen.js`: 43 eingebaute Fragen. Eigene Fragen trägst du in der Lobby unter „Einstellungen“ ein, im Format `Frage | Hinweis 1 | Hinweis 2 | Antwort | Einheit`.
+- `fragen.js`: 530 eingebaute Fragen aus 14 Kategorien (Weihnachten, Film, Musik, Geschichte, Persönlichkeiten, Geografie, Bauwerke, Natur, Sport, Wissenschaft …). Eigene Fragen trägst du in der Lobby unter „Einstellungen“ ein, im Format `Frage | Hinweis 1 | Hinweis 2 | Antwort | Einheit`.
 
 Frohe Weihnachten!
