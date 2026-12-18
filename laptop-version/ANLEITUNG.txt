@@ -1,0 +1,55 @@
+SCHÄTZ-POKER – Heiligabend-Edition
+==================================
+
+Was du brauchst
+---------------
+- Einen Laptop mit Windows und Python (ist auf deinem Laptop schon drauf).
+- Den Laptop am Fernseher (HDMI) oder einfach auf den Tisch gestellt.
+- Laptop und alle Handys im selben WLAN.
+
+Starten
+-------
+1. Doppelklick auf "Spiel starten.bat".
+   Ein schwarzes Fenster geht auf – das ist der Spielserver. Offen lassen!
+2. Beim allerersten Start fragt Windows nach der Firewall:
+   "Private Netzwerke" erlauben. Sonst kommen die Handys nicht rein.
+3. Der Browser öffnet sich mit dem großen Bildschirm (http://localhost:8000/tv).
+   Mit F11 auf Vollbild schalten.
+4. Alle scannen den QR-Code mit der Handykamera und geben ihren Namen ein.
+5. Am Laptop "Spiel starten" klicken.
+
+So läuft eine Frage
+-------------------
+1. Die Frage erscheint auf dem Fernseher und auf allen Handys.
+2. Jeder tippt geheim eine Schätzung ins Handy.
+3. Setzrunde (wie Poker): Aussteigen, Mitgehen/Schieben, Erhöhen oder All-in.
+   Wer dran ist, dessen Handy vibriert.
+4. Hinweis 1 dreht sich um -> Setzrunde.
+5. Hinweis 2 dreht sich um -> Setzrunde.
+6. Die Antwort dreht sich um -> letzte Setzrunde.
+7. Auflösung auf dem Fernseher: Wer noch drin ist und am nächsten dran liegt,
+   gewinnt den Pot. Wer keine Coins mehr hat, ist raus.
+
+Spielleitung
+------------
+- Der Laptop ist immer Spielleitung (Knöpfe oben rechts).
+- Wer als Erstes mit dem Handy beitritt, ist auch Spielleitung (Knopf "Leitung").
+- Handy-Akku leer? "Für X mitgehen" / "Für X aussteigen" oben rechts.
+- Jemand hat nicht geschätzt? "Ohne die Fehlenden weiter".
+- Verklickt? "Rückgängig".
+- Handy neu geladen oder neu verbunden? Einfach die Seite wieder öffnen
+  und auf den eigenen Namen tippen.
+
+Eigene Fragen
+-------------
+In der Lobby: "Einstellungen und eigene Fragen". Eine Frage pro Zeile:
+  Frage | Hinweis 1 | Hinweis 2 | Antwort | Einheit
+Beispiel:
+  Wie viele Plätzchen hat Oma gebacken? | Mehr als 200. | 5 Sorten. | 350 | Plätzchen
+
+Gut zu wissen
+-------------
+- Der Spielstand wird laufend gespeichert. Stürzt etwas ab: einfach neu starten.
+- Ganz frisch anfangen: am Laptop Menü -> "Alles zurücksetzen".
+- Ohne Internet funktioniert alles, nur der QR-Code fehlt dann –
+  dann die Adresse vom Bildschirm ins Handy tippen.

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schätz-Poker an Heiligabend</title>
+<meta name="claude:search" content="Ein Familien-Partyspiel für Heiligabend: Schätzfragen kombiniert mit Poker. Alle geben geheim eine Schätzung ab, setzen Coins, bekommen nach und nach Hinweise und am Ende gewinnt, wer am nächsten dran ist. Weihnachtlich gestaltet mit rotem Grund, grünem Spieltisch und goldenen Coins; gespielt wird auf einem Gerät, das herumgereicht wird.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@400;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#8e1424,#3d0810);--bg2:light-dark(#a81b2e,#520c17);--felt:light-dark(#11663f,#0b3d27);--felt2:light-dark(#0c5132,#072a1b);--gold:#f6c945;--gold2:#c9971c;--snow:#fffaf2;--ink:#1b1410;--card:light-dark(#fffaf2,#22170f);--cink:light-dark(#2a1a12,#f6eadb);--muted:light-dark(#6d5a4c,#c9b6a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);background-image:radial-gradient(circle at 20% 30%,#fff3 0 2px,transparent 3px),radial-gradient(circle at 70% 80%,#fff2 0 1.5px,transparent 2.5px),radial-gradient(circle at 45% 60%,#fff2 0 1px,transparent 2px);background-size:140px 140px,190px 190px,90px 90px;color:var(--snow);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0}
+button,input,textarea,select{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800;background:var(--snow);color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.gold{background:var(--gold);color:#2a1a00}
+.red{background:#e2384d;color:#fff}
+.ghost{background:transparent;color:inherit;border:2px solid currentColor}
+input,textarea{border:2px solid #0002;border-radius:12px;padding:10px 12px;background:#fff;color:#1b1410;width:100%}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(16px,4vw) 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+header h1{font-size:clamp(28px,4.4vw,46px)}
+header .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{background:#0004;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px}
+.card{background:var(--card);color:var(--cink);border-radius:22px;padding:clamp(16px,3vw,28px);box-shadow:0 10px 0 #0003}
+.qcard h2{font-size:clamp(24px,3.6vw,40px);margin:6px 0 14px}
+.qno{color:var(--muted);font-weight:800;font-size:14px}
+.hints{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hint{border-radius:14px;padding:12px 14px;background:light-dark(#f3e7d6,#33241a);min-height:70px}
+.hint b{display:block;font-size:13px;color:var(--muted)}
+.hint.locked{opacity:.55;border:2px dashed light-dark(#c9b39a,#5b4636);background:transparent}
+.hint.ans{background:var(--gold);color:#2a1a00}.hint.ans b{color:#6a4a00}
+.hint .big{font-family:Fredoka;font-size:28px}
+.felt{margin:18px 0;background:radial-gradient(ellipse at 50% 40%,var(--felt) 0 55%,var(--felt2) 100%);border:10px solid #5a2a12;border-radius:min(60px,8vw);padding:clamp(14px,3vw,26px);box-shadow:inset 0 0 0 3px #0003,0 12px 0 #0004}
+.potrow{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:16px;flex-wrap:wrap;text-align:center}
+.pot{display:flex;align-items:center;gap:10px;font-family:Fredoka;font-size:clamp(26px,4vw,38px)}
+.street{font-weight:800;background:#0003;padding:6px 14px;border-radius:999px}
+.seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.seat{background:#0003;border:3px solid transparent;border-radius:18px;padding:12px;position:relative;transition:transform .2s}
+.seat.turn{border-color:var(--gold);background:#0005;transform:translateY(-4px)}
+.seat.fold{opacity:.42}
+.seat.out{opacity:.25}
+.seat .nm{font-family:Fredoka;font-size:20px;display:flex;justify-content:space-between;gap:6px}
+.seat .co{display:flex;align-items:center;gap:6px;font-weight:800;font-size:18px}
+.seat .bt{font-size:14px;margin-top:4px;min-height:21px}
+.tags{display:flex;gap:4px}
+.tag{font-size:12px;font-weight:800;border-radius:8px;padding:1px 7px;background:var(--snow);color:var(--ink)}
+.tag.d{background:var(--gold)}
+.status{font-size:13px;font-weight:800;color:var(--gold)}
+.coin{width:22px;height:22px;flex:none}
+.pot .coin{width:36px;height:36px}
+.actions{display:grid;gap:12px}
+.actions .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.actions h3{font-size:clamp(22px,3vw,30px)}
+.raise{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.raise input{width:140px}
+.muted{color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.plist{display:grid;gap:8px}
+.plist .pi{display:flex;gap:8px}
+.plist .pi button{flex:none}
+label{font-weight:800;display:block;margin:10px 0 4px}
+.estgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px}
+.estgrid button{min-height:72px;font-family:Fredoka;font-size:20px}
+.estgrid button.done{background:var(--felt);color:#fff}
+.overlay{position:fixed;inset:0;background:#000c;display:grid;place-items:center;padding:16px;z-index:9}
+.overlay .card{max-width:520px;width:100%}
+.res{width:100%;border-collapse:collapse;margin-top:10px}
+.res td,.res th{padding:8px 6px;border-bottom:1px solid light-dark(#0001,#fff2);text-align:left}
+.res tr.win{background:light-dark(#fff1c2,#4a3a10);font-weight:800}
+.tree{display:block;width:min(260px,60vw);margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center;margin-bottom:20px}
+.hero p{font-size:18px;max-width:60ch}
+.steps{display:grid;gap:8px;margin-top:12px;padding:0;list-style:none}
+.steps li{background:#0003;border-radius:12px;padding:8px 12px}
+.check{display:flex;gap:8px;align-items:center;font-weight:700;margin-top:10px}
+.check input{width:22px;height:22px}
+details summary{cursor:pointer;font-weight:800;margin-top:12px}
+small{font-size:13px}
+@media(max-width:720px){.hints{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr)}.hero svg{order:-1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><h1>Schätz-Poker an Heiligabend</h1><p>Lädt …</p></div>
+<div id="ov"></div>
+<script>
+{
+const COIN='<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="10" fill="#a87710"/><circle cx="12" cy="11" r="10" fill="#f6c945"/><circle cx="12" cy="11" r="6.5" fill="none" stroke="#c9971c" stroke-width="2"/><path d="M7 6a7 7 0 0 1 6-2" stroke="#fff8" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const TREE='<svg class="tree" viewBox="0 0 200 230" aria-label="Weihnachtsbaum mit Coins"><ellipse cx="100" cy="218" rx="80" ry="10" fill="#0003"/><rect x="88" y="180" width="24" height="34" rx="3" fill="#6b3416"/><rect x="100" y="180" width="12" height="34" fill="#4f240e"/><path d="M100 18 L168 120 H32Z" fill="#1d7a49"/><path d="M100 18 L168 120 H100Z" fill="#11603a"/><path d="M100 60 L182 186 H18Z" fill="#1d7a49"/><path d="M100 60 L182 186 H100Z" fill="#11603a"/><path d="M50 150 Q100 175 156 140" stroke="#f6c945" stroke-width="4" fill="none"/><path d="M62 100 Q100 118 140 96" stroke="#f6c945" stroke-width="4" fill="none"/><circle cx="70" cy="160" r="8" fill="#e2384d"/><circle cx="130" cy="150" r="8" fill="#f6c945"/><circle cx="100" cy="120" r="7" fill="#fffaf2"/><circle cx="82" cy="104" r="6" fill="#e2384d"/><circle cx="122" cy="98" r="6" fill="#fffaf2"/><path d="M100 2 l6 13 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#f6c945"/><g transform="translate(140 186)"><ellipse cx="18" cy="22" rx="18" ry="6" fill="#a87710"/><ellipse cx="18" cy="16" rx="18" ry="6" fill="#c9971c"/><ellipse cx="18" cy="12" rx="18" ry="6" fill="#f6c945"/></g><g transform="translate(14 192)"><ellipse cx="16" cy="16" rx="16" ry="5" fill="#a87710"/><ellipse cx="16" cy="12" rx="16" ry="5" fill="#f6c945"/></g></svg>';
+
+const QUESTIONS=[
+{q:'In welchem Jahr wurde „Stille Nacht, heilige Nacht“ zum ersten Mal aufgeführt?',h1:'Die Uraufführung war in Oberndorf bei Salzburg.',h2:'Es war nur wenige Jahre nach Napoleons Niederlage bei Waterloo (1815).',a:1818,u:''},
+{q:'In welchem Jahr hängte Johann Hinrich Wichern in Hamburg den ersten Adventskranz auf?',h1:'Es war im 19. Jahrhundert, in einem Heim für arme Kinder.',h2:'Der Kranz hatte 19 kleine rote und 4 große weiße Kerzen – eine für jeden Tag bis Weihnachten.',a:1839,u:''},
+{q:'Wie hoch ist der Eiffelturm mit Antenne?',h1:'Bei der Eröffnung 1889 war er 312 m hoch.',h2:'Durch neue Antennen ist er seitdem um knapp 20 m gewachsen.',a:330,u:'m'},
+{q:'Wie viele Knochen hat ein erwachsener Mensch?',h1:'Mehr als die Hälfte davon stecken in Händen und Füßen.',h2:'Babys haben mehr – viele Knochen wachsen später zusammen. Es sind zwischen 200 und 210.',a:206,u:''},
+{q:'Wie lang ist der Rhein?',h1:'Er ist länger als 1.000 km.',h2:'Lange stand in Lexika 1.320 km – das war ein Zahlendreher.',a:1233,u:'km'},
+{q:'Wie hoch ist die Zugspitze?',h1:'Deutschlands höchster Berg ist knapp unter 3.000 m.',h2:'Es fehlen weniger als 50 m bis 3.000.',a:2962,u:'m'},
+{q:'Wie viele Tasten hat ein klassisches Klavier?',h1:'Es sind weniger als 100.',h2:'36 davon sind schwarz.',a:88,u:''},
+{q:'Wie weit ist der Mond im Durchschnitt von der Erde entfernt?',h1:'Licht braucht gut eine Sekunde für die Strecke.',h2:'Es sind zwischen 350.000 und 400.000 km.',a:384400,u:'km'},
+{q:'In welchem Jahr wurde die Berliner Mauer gebaut?',h1:'Damals regierte Walter Ulbricht in der DDR.',h2:'Im selben Jahr flog Juri Gagarin als erster Mensch ins All.',a:1961,u:''},
+{q:'Wie alt wurde Johann Wolfgang von Goethe?',h1:'Er wurde 1749 in Frankfurt am Main geboren.',h2:'Er starb 1832 in Weimar.',a:82,u:'Jahre'},
+{q:'Wie viele Tage braucht der Mars für eine Runde um die Sonne?',h1:'Es dauert fast doppelt so lange wie bei der Erde.',h2:'Es sind zwischen 650 und 700 Tage.',a:687,u:'Tage'},
+{q:'Wie hoch ist der Kölner Dom?',h1:'Von 1880 bis 1884 war er das höchste Gebäude der Welt.',h2:'Er ist höher als 150 m.',a:157,u:'m'},
+{q:'In welchem Jahr kam „Drei Haselnüsse für Aschenbrödel“ heraus?',h1:'Der Film ist eine Koproduktion von DDR und Tschechoslowakei.',h2:'Im selben Jahr gab es in Deutschland autofreie Sonntage wegen der Ölkrise.',a:1973,u:''},
+{q:'In welchem Jahr kam „Kevin – Allein zu Haus“ in die Kinos?',h1:'Macaulay Culkin wurde 1980 geboren.',h2:'Im selben Jahr wurde Deutschland wiedervereinigt.',a:1990,u:''},
+{q:'Wie lang ist der Äquator?',h1:'Es sind mehr als 40.000 km.',h2:'Es sind weniger als 40.100 km.',a:40075,u:'km'},
+{q:'Wie viele Sekunden hat ein Tag?',h1:'Ein Tag hat 24 Stunden – Kopfrechnen ist erlaubt.',h2:'Eine Stunde hat 3.600 Sekunden.',a:86400,u:'Sekunden'},
+{q:'Wie lang ist die Chinesische Mauer mit allen Abschnitten?',h1:'Eine Vermessung von 2012 hat alle Abschnitte zusammengezählt.',h2:'Sie ist länger als der halbe Erdumfang (gut 20.000 km).',a:21196,u:'km'},
+{q:'Seit welchem Jahr wirbt Coca-Cola mit dem rot-weißen Weihnachtsmann von Haddon Sundblom?',h1:'Es war zur Zeit der Weltwirtschaftskrise.',h2:'Es war zwei Jahre nach dem großen Börsencrash von 1929.',a:1931,u:''},
+{q:'In welchem Jahr wurde die bekannte Fassung von „Dinner for One“ aufgezeichnet?',h1:'Der NDR hat sie in Hamburg aufgenommen.',h2:'Im selben Jahr hielt John F. Kennedy in Berlin seine „Ich bin ein Berliner“-Rede.',a:1963,u:''},
+{q:'Wie weit ist es von Berlin nach München – Luftlinie?',h1:'Es ist weiter als Berlin–Hamburg (gut 250 km).',h2:'Es sind zwischen 450 und 550 km.',a:504,u:'km'},
+{q:'Wie alt wurde Queen Elizabeth II.?',h1:'Sie war 70 Jahre lang Königin.',h2:'Sie wurde 1926 geboren und starb 2022.',a:96,u:'Jahre'},
+{q:'Wie hoch ist die Freiheitsstatue in New York mit Sockel?',h1:'Die Figur allein ist etwa 46 m hoch.',h2:'Mit Sockel ist sie etwas mehr als doppelt so hoch.',a:93,u:'m'},
+{q:'Wie viele Meter ist ein Marathon lang?',h1:'Es sind mehr als 42 km.',h2:'Die krumme Zahl stammt von den Olympischen Spielen 1908 in London.',a:42195,u:'m'},
+{q:'Wie viele Zähne hat ein Erwachsener mit allen Weisheitszähnen?',h1:'Es gibt vier Weisheitszähne.',h2:'Ein Kind hat 20 Milchzähne.',a:32,u:''},
+{q:'Wie viele Zeichen durfte ein Tweet bis 2017 höchstens haben?',h1:'Die Grenze kam von der Länge einer SMS (160 Zeichen).',h2:'2017 wurde das Limit verdoppelt.',a:140,u:'Zeichen'},
+{q:'Wie viele Stufen führen im Eiffelturm bis ganz nach oben?',h1:'Für Besucher sind nur die Treppen bis zur 2. Etage offen (674 Stufen).',h2:'Es sind mehr als 1.500 Stufen.',a:1665,u:'Stufen'},
+{q:'Wie viele Länder sind Mitglied der Europäischen Union?',h1:'Seit dem Brexit ist es eines weniger.',h2:'Kroatien kam 2013 als letztes Land dazu.',a:27,u:''},
+{q:'Wie viele Beine hat ein Hummer – Scheren mitgezählt?',h1:'Hummer gehören zu den Zehnfußkrebsen.',h2:'Die Scheren sind umgebaute Beine.',a:10,u:''}
+];
+
+const KEY='schaetzpoker-v1';
+const STREETS=['Setzrunde 1 · ohne Hinweis','Setzrunde 2 · nach Hinweis 1','Setzrunde 3 · nach Hinweis 2','Letzte Setzrunde · Antwort ist bekannt'];
+const app=document.getElementById('app'),ov=document.getElementById('ov');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('de-DE');
+const parseNum=s=>{s=String(s).trim().replace(/\s/g,'');if(!s)return NaN;if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');return Number(s.replace(',','.'))};
+const defSetup=()=>({names:['Mama','Papa','Oma','Opa'],coins:1000,sb:10,every:4,rounds:10,shuffle:true,custom:'',onlyCustom:false});
+let S,hist=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
+const undo=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());ov.innerHTML='';draw()};
+
+function parseCustom(t){return t.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(p=>p.length>=4&&p[0]&&!isNaN(parseNum(p[3]))).map(p=>({q:p[0],h1:p[1]||'Kein Hinweis',h2:p[2]||'Kein Hinweis',a:parseNum(p[3]),u:p[4]||''}))}
+
+function newGame(){
+  const st=S.setup,names=st.names.map(n=>n.trim()).filter(Boolean);
+  if(names.length<2){alertBox('Ihr braucht mindestens 2 Mitspieler.');return}
+  const custom=parseCustom(st.custom);
+  let deck=st.onlyCustom&&custom.length?custom:[...custom,...QUESTIONS];
+  if(st.shuffle){const c=deck.filter(x=>custom.includes(x)),r=QUESTIONS.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}deck=st.onlyCustom&&custom.length?c:[...c,...r];for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}}
+  const rounds=Math.min(Math.max(1,+st.rounds||10),deck.length);
+  snap();
+  S={...S,phase:'estimate',deck:deck.slice(0,rounds),qi:-1,dealer:-1,players:names.map(n=>({name:n,coins:Math.max(10,+st.coins||1000)}))};
+  startHand();
+}
+const blinds=()=>{const f=2**Math.floor(S.qi/Math.max(1,+S.setup.every||99999));const sb=(+S.setup.sb||10)*f;return[sb,sb*2]};
+const live=()=>S.players.map((p,i)=>i).filter(i=>!S.players[i].out);
+function nextIdx(from,ok){const n=S.players.length;for(let k=1;k<=n;k++){const i=(from+k+n)%n;if(ok(S.players[i],i))return i}return -1}
+
+function startHand(){
+  S.players.forEach(p=>{p.out=p.coins<=0});
+  if(S.qi+1>=S.deck.length||live().length<2){S.phase='end';draw();return}
+  S.qi++;S.stage=0;S.result=null;
+  S.players.forEach(p=>Object.assign(p,{bet:0,total:0,folded:!!p.out,allin:false,est:null,acted:false}));
+  S.dealer=nextIdx(S.dealer,p=>!p.out);
+  S.phase='estimate';draw();
+}
+function put(i,a){const p=S.players[i];a=Math.max(0,Math.min(a,p.coins));p.coins-=a;p.bet+=a;p.total+=a;if(p.coins===0)p.allin=true}
+function startBetting(){
+  const [sb,bb]=blinds(),L=live();
+  let sbi,bbi;
+  if(L.length===2){sbi=S.dealer;bbi=nextIdx(sbi,p=>!p.out)}else{sbi=nextIdx(S.dealer,p=>!p.out);bbi=nextIdx(sbi,p=>!p.out)}
+  S.sbi=sbi;S.bbi=bbi;put(sbi,sb);put(bbi,bb);
+  S.cb=Math.max(S.players[sbi].bet,S.players[bbi].bet);S.minr=bb;S.phase='bet';
+  S.cur=bbi;pickNext();
+}
+const canAct=p=>!p.folded&&!p.allin&&!p.out;
+function pickNext(){
+  const inH=S.players.filter(p=>!p.folded);
+  if(inH.length===1){endStreet(true);return}
+  const ca=S.players.filter(canAct),pend=ca.filter(p=>!p.acted||p.bet<S.cb);
+  if(!pend.length||(ca.length===1&&ca[0].bet>=S.cb)){endStreet();return}
+  S.cur=nextIdx(S.cur,p=>canAct(p)&&(!p.acted||p.bet<S.cb));draw();
+}
+function act(type,to){
+  snap();
+  const i=S.cur,p=S.players[i];
+  if(type==='fold')p.folded=true;
+  else if(type==='call')put(i,S.cb-p.bet);
+  else{
+    if(type==='allin')put(i,p.coins);else put(i,to-p.bet);
+    if(p.bet>S.cb){const r=p.bet-S.cb;if(r>=S.minr)S.minr=r;S.cb=p.bet;S.players.forEach((q,j)=>{if(j!==i)q.acted=false})}
+  }
+  p.acted=true;ov.innerHTML='';pickNext();
+}
+function endStreet(foldWin){
+  S.players.forEach(p=>{p.bet=0;p.acted=false});S.cb=0;S.minr=blinds()[1];
+  if(foldWin||S.stage>=3){showdown(foldWin);return}
+  S.stage++;
+  const ca=S.players.filter(canAct);
+  if(ca.length<2){S.cur=-1;draw();return}
+  S.cur=S.dealer;S.cur=nextIdx(S.dealer,canAct);draw();
+}
+function skipStreet(){snap();endStreet(false)}
+function showdown(foldWin){
+  const Q=S.deck[S.qi],P=S.players,inH=P.map((p,i)=>i).filter(i=>!P[i].folded);
+  const dist=i=>Math.abs(P[i].est-Q.a),win=new Array(P.length).fill(0);
+  const levels=[...new Set(P.map(p=>p.total).filter(t=>t>0))].sort((a,b)=>a-b);
+  let prev=0;
+  for(const lv of levels){
+    const amt=P.reduce((s,p)=>s+Math.max(0,Math.min(p.total,lv)-prev),0);
+    let el=inH.filter(i=>P[i].total>=lv);if(!el.length)el=inH;
+    const best=Math.min(...el.map(dist)),ws=el.filter(i=>dist(i)===best);
+    const share=Math.floor(amt/ws.length);ws.forEach((i,k)=>win[i]+=share+(k===0?amt-share*ws.length:0));
+    prev=lv;
+  }
+  win.forEach((w,i)=>P[i].coins+=w);
+  S.result={win,foldWin:!!foldWin,pot:P.reduce((s,p)=>s+p.total,0)};
+  S.stage=3;S.phase='showdown';draw();
+}
+
+/* ---------- Ansicht ---------- */
+function header(){
+  if(S.phase==='setup')return '';
+  const [sb,bb]=blinds();
+  return `<header><h1>Schätz-Poker</h1><div class="meta"><span class="pill">Frage ${S.qi+1} von ${S.deck.length}</span><span class="pill">Blinds ${fmt(sb)} / ${fmt(bb)}</span><button class="ghost" id="bUndo" ${hist.length?'':'disabled'}>Rückgängig</button><button class="ghost" id="bMenu">Menü</button></div></header>`;
+}
+function qcard(){
+  const Q=S.deck[S.qi],st=S.stage;
+  const h=(t,txt,open,cls='')=>`<div class="hint ${open?cls:'locked'}"><b>${t}</b>${open?txt:'kommt später'}</div>`;
+  return `<section class="card qcard"><div class="qno">Frage ${S.qi+1}</div><h2>${esc(Q.q)}</h2><div class="hints">${h('Hinweis 1',esc(Q.h1),st>=1)}${h('Hinweis 2',esc(Q.h2),st>=2)}${h('Antwort',`<span class="big">${fmt(Q.a)} ${esc(Q.u)}</span>`,st>=3,'ans')}</div></section>`;
+}
+function seats(){
+  const pot=S.players.reduce((s,p)=>s+p.total,0);
+  const street=S.phase==='bet'?STREETS[S.stage]:S.phase==='estimate'?'Schätzungen abgeben':'Auflösung';
+  return `<section class="felt"><div class="potrow"><div class="pot">${COIN}<span>${fmt(pot)}</span></div><span class="street">${street}</span>${S.phase==='bet'&&S.cb?`<span class="street">Höchster Einsatz: ${fmt(S.cb)}</span>`:''}</div><div class="seats">${S.players.map((p,i)=>{
+    const tags=[i===S.dealer?'<span class="tag d">Geber</span>':'',S.phase!=='estimate'&&i===S.sbi?'<span class="tag">SB</span>':'',S.phase!=='estimate'&&i===S.bbi?'<span class="tag">BB</span>':''].join('');
+    let stt=p.out?'Ausgeschieden':p.folded?'Ausgestiegen':p.allin?'All-in':S.phase==='estimate'?(p.est!=null?'Schätzung abgegeben':'Muss noch schätzen'):'';
+    if(S.phase==='showdown'&&S.result?.win[i])stt=`gewinnt ${fmt(S.result.win[i])}`;
+    return `<div class="seat ${S.phase==='bet'&&i===S.cur?'turn':''} ${p.out?'out':p.folded?'fold':''}"><div class="nm"><span>${esc(p.name)}</span><span class="tags">${tags}</span></div><div class="co">${COIN}${fmt(p.coins)}</div><div class="bt">${p.bet?`setzt ${fmt(p.bet)}`:''}${p.total&&!p.bet?`im Pot: ${fmt(p.total)}`:''}</div><div class="status">${stt}</div></div>`}).join('')}</div></section>`;
+}
+function actions(){
+  if(S.phase==='estimate'){
+    const all=S.players.every(p=>p.out||p.est!=null);
+    return `<section class="card actions"><h3>Alle schätzen geheim</h3><p class="muted" style="margin:0">Der Moderator liest die Frage vor. Dann bekommt jeder kurz das Gerät, tippt auf seinen Namen und gibt seine Schätzung ein. Niemand guckt!</p><div class="estgrid">${S.players.map((p,i)=>p.out?'':`<button id="e${i}" data-est="${i}" class="${p.est!=null?'done':''}">${esc(p.name)}<br><small>${p.est!=null?'abgegeben':'jetzt schätzen'}</small></button>`).join('')}</div><div class="row"><button class="gold" id="bStart" ${all?'':'disabled'}>Blinds setzen und losspielen</button><button class="ghost" id="bSkip">Andere Frage</button></div></section>`;
+  }
+  if(S.phase==='bet'){
+    if(S.cur<0){const nx=['Hinweis 1','Hinweis 2','die Antwort','die Auflösung'][S.stage];return `<section class="card actions"><h3>Keiner kann mehr setzen</h3><p class="muted" style="margin:0">Alle übrigen sind all-in. Jetzt wird einfach aufgedeckt.</p><div class="row"><button class="gold" id="bNext">Weiter zu ${nx}</button></div></section>`}
+    const p=S.players[S.cur],need=S.cb-p.bet,max=p.bet+p.coins,min=Math.min(max,S.cb+S.minr);
+    const pot=S.players.reduce((s,q)=>s+q.total,0);
+    const canRaise=max>S.cb&&p.coins>need;
+    return `<section class="card actions"><h3>${esc(p.name)} ist dran</h3><div class="row">
+      <button class="red" id="bFold">Aussteigen</button>
+      <button class="gold" id="bCall">${need>0?(need>=p.coins?`Mitgehen mit allem (${fmt(p.coins)})`:`Mitgehen (${fmt(need)})`):'Schieben (0)'}</button>
+      <button id="bAll">All-in (${fmt(p.coins)})</button>
+      <button class="ghost" id="bPeek">Meine Schätzung ansehen</button></div>
+      ${canRaise&&max>min?`<div class="raise"><label for="raiseTo" style="margin:0">Erhöhen auf</label><input id="raiseTo" type="number" inputmode="numeric" min="${min}" max="${max}" step="10" value="${min}"><button data-q="${min}">Mindest</button><button data-q="${Math.min(max,Math.max(min,S.cb+Math.round(pot/2)))}">½ Pot</button><button data-q="${Math.min(max,Math.max(min,S.cb+pot))}">Pot</button><button class="gold" id="bRaise">Erhöhen</button></div>`:''}
+      <small class="muted">Wer am Ende noch drin ist und am nächsten an der richtigen Antwort liegt, gewinnt den Pot.</small></section>`;
+  }
+  if(S.phase==='showdown'){
+    const Q=S.deck[S.qi],r=S.result,rows=S.players.map((p,i)=>({p,i,d:p.est==null?Infinity:Math.abs(p.est-Q.a)})).filter(x=>!x.p.out||x.p.total).sort((a,b)=>a.d-b.d);
+    return `<section class="card actions"><h3>${r.foldWin?`${esc(S.players[r.win.findIndex(w=>w>0)].name)} gewinnt – alle anderen sind ausgestiegen`:'Auflösung'}</h3><p style="margin:0">Richtige Antwort: <b>${fmt(Q.a)} ${esc(Q.u)}</b></p><div style="overflow-x:auto"><table class="res"><tr><th>Name</th><th>Schätzung</th><th>Abstand</th><th>Gewinn</th></tr>${rows.map(x=>`<tr class="${r.win[x.i]?'win':''}"><td>${esc(x.p.name)}${x.p.folded?' <small class="muted">(ausgestiegen)</small>':''}</td><td>${x.p.est==null?'–':fmt(x.p.est)}</td><td>${x.d===Infinity?'–':fmt(x.d)}</td><td>${r.win[x.i]?'+'+fmt(r.win[x.i]):''}</td></tr>`).join('')}</table></div><div class="row"><button class="gold" id="bNextQ">${S.qi+1>=S.deck.length?'Zum Endstand':'Nächste Frage'}</button></div></section>`;
+  }
+  return '';
+}
+function setupView(){
+  const st=S.setup;
+  return `<section class="hero"><div><h1 style="font-size:clamp(36px,6vw,52px)">Schätz-Poker an Heiligabend</h1><p>Schätzfragen treffen auf Poker. Alle schätzen geheim, dann wird gesetzt, geblufft und gezittert. Mit jedem Hinweis wird es enger – am Ende gewinnt, wer noch drin ist und am nächsten dran liegt.</p>
+  <ol class="steps"><li>Alle tippen geheim eine Schätzung ein.</li><li>Setzrunde: mitgehen, erhöhen oder aussteigen.</li><li>Hinweis 1, dann Setzrunde. Hinweis 2, dann Setzrunde.</li><li>Die Antwort wird gezeigt – und es wird noch einmal gesetzt.</li><li>Wer noch drin ist und am nächsten liegt, kassiert den Pot.</li></ol></div>${TREE}</section>
+  <div class="grid2"><section class="card"><h2>Mitspieler</h2><div class="plist" id="plist">${st.names.map((n,i)=>`<div class="pi"><input id="pn${i}" data-pn="${i}" value="${esc(n)}" aria-label="Name ${i+1}" maxlength="18"><button class="ghost" data-del="${i}" aria-label="Entfernen">Entfernen</button></div>`).join('')}</div><div class="row" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button id="bAdd" ${st.names.length>=12?'disabled':''}>Mitspieler hinzufügen</button></div>
+  <label for="sCoins">Start-Coins pro Person</label><input id="sCoins" type="number" value="${st.coins}" min="100" step="100">
+  <label for="sSb">Small Blind (Big Blind ist doppelt so hoch)</label><input id="sSb" type="number" value="${st.sb}" min="1">
+  <label for="sEvery">Blinds verdoppeln sich alle … Fragen</label><input id="sEvery" type="number" value="${st.every}" min="1">
+  <label for="sRounds">Anzahl Fragen</label><input id="sRounds" type="number" value="${st.rounds}" min="1" max="60">
+  <label class="check"><input type="checkbox" id="sShuffle" ${st.shuffle?'checked':''}> Fragen mischen</label>
+  <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap"><button class="gold" id="bGo">Spiel starten</button>${S.deck?'<button class="ghost" id="bBack">Zurück zum laufenden Spiel</button>':''}</div></section>
+  <section class="card"><h2>Eigene Fragen</h2><p class="muted">Das Beste an Heiligabend: Fragen über die Familie! Eine Frage pro Zeile, Teile mit einem senkrechten Strich trennen:</p><p><code>Frage | Hinweis 1 | Hinweis 2 | Antwort | Einheit</code></p><textarea id="sCustom" rows="8" placeholder="Wie viele Plätzchen hat Oma dieses Jahr gebacken? | Es waren mehr als 200. | Es waren 5 Sorten mit je gleich vielen. | 350 | Plätzchen">${esc(st.custom)}</textarea>
+  <p class="muted"><small>${parseCustom(st.custom).length} eigene Fragen erkannt · ${QUESTIONS.length} Fragen sind schon eingebaut.</small></p>
+  <label class="check"><input type="checkbox" id="sOnly" ${st.onlyCustom?'checked':''}> Nur meine eigenen Fragen benutzen</label>
+  <details><summary>Alle eingebauten Fragen ansehen (Spoiler!)</summary><ol>${QUESTIONS.map(q=>`<li>${esc(q.q)} <small class="muted">– ${fmt(q.a)} ${esc(q.u)}</small></li>`).join('')}</ol></details></section></div>`;
+}
+function endView(){
+  const r=S.players.slice().sort((a,b)=>b.coins-a.coins);
+  return `<header><h1>Endstand</h1></header><section class="hero"><div class="card"><h2 style="font-size:clamp(30px,5vw,48px)">${esc(r[0].name)} gewinnt Schätz-Poker!</h2><table class="res">${r.map((p,i)=>`<tr class="${i===0?'win':''}"><td>${i+1}.</td><td>${esc(p.name)}</td><td>${fmt(p.coins)} Coins</td></tr>`).join('')}</table><div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="gold" id="bAgain">Neue Runde mit denselben Leuten</button><button class="ghost" id="bSetup">Einstellungen</button></div></div>${TREE}</section>`;
+}
+function draw(){
+  save();
+  if(S.phase==='setup')app.innerHTML=setupView();
+  else if(S.phase==='end')app.innerHTML=endView();
+  else app.innerHTML=header()+qcard()+seats()+actions();
+}
+
+/* ---------- Dialoge ---------- */
+function alertBox(msg){ov.innerHTML=`<div class="overlay"><div class="card"><p>${esc(msg)}</p><button class="gold" data-close>OK</button></div></div>`}
+function estDialog(i){
+  const p=S.players[i];
+  ov.innerHTML=`<div class="overlay"><form class="card" id="estForm"><h2>Nur ${esc(p.name)} schaut hin!</h2><p class="muted">${esc(S.deck[S.qi].q)}</p><label for="estIn">Deine geheime Schätzung ${S.deck[S.qi].u?'('+esc(S.deck[S.qi].u)+')':''}</label><input id="estIn" type="text" inputmode="decimal" autocomplete="off" placeholder="Zahl eingeben"><p id="estErr" class="status"></p><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="gold" type="submit">Geheim speichern</button><button class="ghost" type="button" data-close>Abbrechen</button></div></form></div>`;
+  const inp=document.getElementById('estIn');inp.focus();
+  document.getElementById('estForm').onsubmit=e=>{e.preventDefault();const v=parseNum(inp.value);if(isNaN(v)){document.getElementById('estErr').textContent='Bitte eine Zahl eingeben.';return}snap();p.est=v;ov.innerHTML='';draw()};
+}
+function peekDialog(){
+  const p=S.players[S.cur];
+  ov.innerHTML=`<div class="overlay"><div class="card"><h2>Nur ${esc(p.name)} schaut hin!</h2><div id="peekBox" style="margin:16px 0"><button class="gold" id="bReveal">Schätzung zeigen</button></div><button class="ghost" data-close>Verstecken</button></div></div>`;
+}
+function menuDialog(){
+  ov.innerHTML=`<div class="overlay"><div class="card"><h2>Menü</h2><div style="display:grid;gap:10px;margin-top:14px"><button data-close>Weiterspielen</button><button id="bToSetup">Einstellungen und Mitspieler</button><button class="red" id="bQuit">Spiel beenden und Endstand zeigen</button></div></div></div>`;
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  const id=t.id,st=S.setup;
+  if(t.hasAttribute('data-close')){ov.innerHTML='';return}
+  if(t.dataset.del!=null){st.names.splice(+t.dataset.del,1);draw();return}
+  if(t.dataset.est!=null){estDialog(+t.dataset.est);return}
+  if(t.dataset.q!=null){const r=document.getElementById('raiseTo');if(r)r.value=t.dataset.q;return}
+  switch(id){
+    case 'bAdd':st.names.push('');draw();document.getElementById('pn'+(st.names.length-1))?.focus();break;
+    case 'bGo':newGame();break;
+    case 'bBack':S.phase=S.prevPhase||'estimate';draw();break;
+    case 'bStart':snap();startBetting();break;
+    case 'bSkip':{snap();const Q=S.deck[S.qi];const pool=QUESTIONS.filter(q=>!S.deck.some(d=>d.q===q.q));if(pool.length){S.deck[S.qi]=pool[Math.floor(Math.random()*pool.length)];S.players.forEach(p=>p.est=null)}else alertBox('Keine weiteren Fragen übrig.');draw();break}
+    case 'bFold':act('fold');break;
+    case 'bCall':act('call');break;
+    case 'bAll':act('allin');break;
+    case 'bRaise':{const p=S.players[S.cur],r=document.getElementById('raiseTo'),v=Math.round(parseNum(r.value)),min=+r.min,max=+r.max;if(isNaN(v)||v<min||v>max){alertBox(`Erhöhen geht auf ${fmt(min)} bis ${fmt(max)}.`);return}act(v===max?'allin':'raise',v);break}
+    case 'bPeek':peekDialog();break;
+    case 'bReveal':{const p=S.players[S.cur];document.getElementById('peekBox').innerHTML=`<div class="pot" style="color:var(--cink)">${fmt(p.est)} ${esc(S.deck[S.qi].u)}</div>`;break}
+    case 'bNext':skipStreet();break;
+    case 'bNextQ':snap();startHand();break;
+    case 'bUndo':undo();break;
+    case 'bMenu':menuDialog();break;
+    case 'bToSetup':ov.innerHTML='';S.prevPhase=S.phase;S.phase='setup';draw();break;
+    case 'bQuit':ov.innerHTML='';snap();S.phase='end';draw();break;
+    case 'bAgain':S.setup.names=S.players.map(p=>p.name);newGame();break;
+    case 'bSetup':S.prevPhase=null;S.deck=null;S.phase='setup';draw();break;
+  }
+});
+document.addEventListener('input',e=>{
+  const t=e.target,st=S.setup;if(S.phase!=='setup')return;
+  if(t.dataset.pn!=null)st.names[+t.dataset.pn]=t.value;
+  const m={sCoins:'coins',sSb:'sb',sEvery:'every',sRounds:'rounds'};
+  if(m[t.id])st[m[t.id]]=+t.value;
+  if(t.id==='sShuffle')st.shuffle=t.checked;
+  if(t.id==='sOnly')st.onlyCustom=t.checked;
+  if(t.id==='sCustom'){st.custom=t.value;const s=t.closest('.card').querySelector('small');if(s)s.textContent=`${parseCustom(st.custom).length} eigene Fragen erkannt · ${QUESTIONS.length} Fragen sind schon eingebaut.`}
+  save();
+});
+document.addEventListener('change',e=>{if(S.phase==='setup'&&e.target.type==='checkbox'){S.setup[e.target.id==='sShuffle'?'shuffle':'onlyCustom']=e.target.checked;save()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='raiseTo')document.getElementById('bRaise')?.click();if(e.key==='Escape'&&ov.innerHTML)ov.innerHTML=''});
+
+function start(d){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  S=d&&d.phase?d:saved&&saved.phase?saved:{phase:'setup',setup:defSetup()};
+  if(!S.setup)S.setup=defSetup();
+  draw();
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
