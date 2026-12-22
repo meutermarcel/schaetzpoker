@@ -32,6 +32,8 @@ Hinweise zum Gratis-Plan:
 3. Hinweis 1, dann Setzrunde. Hinweis 2, dann Setzrunde. Antwort, dann letzte Setzrunde.
 4. Auflösung: Die Schätzungen landen auf einem Zahlenstrahl, und wer am nächsten dran ist, gewinnt (mit Nebentöpfen bei All-in).
 
+Vor dem ersten Spiel erklärt der große Bildschirm das Spiel in sechs kurzen Schritten. Man kann sie überspringen und in der Lobby über „So geht’s“ jederzeit wieder ansehen.
+
 Weitere Regeln:
 - Alle starten mit 10.000 Coins. Zum Schätzen gibt es 60 Sekunden, bei der ersten Frage doppelt so viel. Wenn die Zeit um ist, entscheidet die Spielleitung, ob es ohne die Fehlenden weitergeht.
 - In jeder Setzrunde beginnt dieselbe Person: die nach dem Big Blind.

@@ -175,6 +175,8 @@ function hostActions(v) {
   return L;
 }
 
+/* Erklärung für Anfänger: Überschriften, auch fürs Handy */
+const INTRO = ['Schätzen und setzen', 'Zuerst: geheim schätzen', 'Dann: Coins setzen', 'Zwischendurch: Hinweise', 'Wer gewinnt den Pot?', 'Bluffen ist erlaubt'];
 /* Kleine Klänge, nur nach einem Klick erlaubt */
 const Sound = {
   ctx: null, on: true,

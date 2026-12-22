@@ -137,6 +137,12 @@ function hintsHTML(q) {
 /* ---------- Lobby ---------- */
 function viewLobby(v) {
   const ps = v.players.filter(p => !p.left);
+  if (v.intro >= 0) {
+    const n = v.intro, last = n >= INTRO.length - 1;
+    return `<div class="hero" style="padding-top:20px">${avatar(v.me, 96)}<h1 style="font-size:32px">So geht’s</h1><p class="sub">Schau auf den großen Bildschirm. Dort wird das Spiel erklärt.</p></div>
+    <section class="glass card rise d1" style="text-align:center"><p class="sub" style="font-size:14px">${n + 1} von ${INTRO.length}</p><p style="font-size:22px;font-weight:700">${INTRO[n]}</p></section>
+    ${v.isHost ? `<button class="btn ${last ? 'gold' : 'primary'} big full" ${last ? 'id="introEnd"' : `data-intro="${n + 1}"`}>${last ? (v.introStart ? 'Spiel starten' : 'Fertig') : 'Weiter'}</button><div class="row2" style="grid-template-columns:1fr 1fr"><button class="btn" data-intro="${n - 1}">Zurück</button>${last ? '' : '<button class="btn" id="introEnd">Überspringen</button>'}</div>` : ''}`;
+  }
   return `<div class="hero" style="padding-top:20px">${avatar(v.me, 96)}<h1 style="font-size:34px">Hallo, ${esc(v.me.name)}!</h1><p class="sub">Du bist dabei. Schau auf den großen Bildschirm – gleich geht’s los.</p></div>
   <section class="glass card rise d1"><p class="sub" style="font-size:14px">${ps.length} Mitspieler</p><div class="chips" id="lps">${ps.map(p => `<span class="chipbtn" style="cursor:default">${avatar(p)}${esc(p.name)}</span>`).join('')}</div></section>
   ${v.isHost ? `<button class="btn primary big full rise d2" id="bStart" ${ps.length < 2 ? 'disabled' : ''}>Spiel starten</button><p class="sub" style="font-size:14px;text-align:center">Du bist die Spielleitung. Einstellungen und eigene Fragen gibt es am großen Bildschirm.</p>` : ''}
@@ -227,7 +233,7 @@ function render() {
   const v = V, m = v.me;
   let key;
   if (!m) key = 'join' + v.players.filter(p => !p.online && !p.left).map(p => p.id).join(',') + v.phase;
-  else if (v.phase === 'lobby') key = 'lobby' + v.players.filter(p => !p.left).map(p => p.id).join(',') + v.isHost;
+  else if (v.phase === 'lobby') key = 'lobby' + v.intro + '|' + v.players.filter(p => !p.left).map(p => p.id).join(',') + v.isHost;
   else if (v.phase === 'estimate') key = `est${v.qi}|${v.q.q}|${m.est}|${editing}|${m.folded}|${m.coins}`;
   else if (v.phase === 'bet') key = `bet${v.qi}|${m.est}|${showEst}`;
   else if (v.phase === 'showdown') key = `sd${v.qi}|${sdWait(v)}|${v.players.map(p => p.coins).join()}`;
@@ -279,6 +285,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.rejoin) { const r = await post('/api/join', { rejoin: +b.dataset.rejoin }); if (r.error) return island(r.error); setToken(r.token); built = ''; start(); return; }
   if (b.dataset.q) { const rr = $('#rr'); $('#rv').blur(); rr.value = b.dataset.q; rr._upd(); return; }
+  if (b.dataset.intro) return act('intro', { step: +b.dataset.intro });
   if (b.dataset.ha != null) { const a = hostActions(V)[+b.dataset.ha]; $$('.sheet-bg').forEach(x => x.remove()); return act(a.type, a.extra || {}); }
   switch (b.id) {
     case 'bStart': act('start'); break;
@@ -291,6 +298,7 @@ document.addEventListener('click', async e => {
     case 'aRaiseOpen': { const box = $('#rbox'); box.hidden = false; b.hidden = true; dockPad(); break; }
     case 'aRaise': { buzz(15); const v = +$('#rr').value; act(v >= +$('#rr').max ? 'allin' : 'raise', { to: v, k: V.me.turn?.k }); break; }
     case 'bHost': hostSheet(); break;
+    case 'introEnd': act('introEnd'); break;
     case 'bGift': giftSheet(); break;
   }
 });

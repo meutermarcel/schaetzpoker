@@ -149,6 +149,35 @@ body{overflow:hidden}
 .sheet .btnrow{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.2rem}
 .sheet code{background:rgba(255,255,255,.08);border-radius:6px;padding:2px 6px;font-size:14px}
 .sheet .sub{font-size:15px}
+/* Erklärung für Anfänger */
+.intro{flex:1;display:flex;flex-direction:column;padding:2rem 4.5rem 2.2rem;gap:1.6rem}
+.ibars{display:flex;gap:.6rem}.ibars i{flex:1;height:.45rem;border-radius:9px;background:rgba(255,255,255,.14)}.ibars i.on{background:var(--gold)}
+.ibody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:4rem;align-items:center}
+.ibody h1{font-size:4.6rem;font-weight:800;letter-spacing:-.04em;line-height:1.02;text-wrap:balance}
+.ibody .txt p{font-size:1.75rem;line-height:1.38;margin-top:1.3rem;color:rgba(245,245,247,.86);text-wrap:pretty}
+.ibody .txt p b{color:var(--gold)}
+.ibody .txt p.note{font-size:1.3rem;color:var(--sub)}
+.inav{display:flex;gap:1rem;align-items:center}.inav .btn{font-size:1.25rem;min-height:3.8rem;padding:0 2.2rem}.inav .sp{margin-left:auto}
+.demo{display:grid;gap:1.1rem}
+.iq{padding:1.5rem 1.8rem;font-size:1.8rem;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.iq small{display:block;font-size:1.05rem;color:var(--gold);font-weight:600;letter-spacing:0;margin-bottom:.3rem}
+.irow{display:flex;gap:1.1rem}.irow>*{flex:1}
+.ip{padding:1.4rem 1rem;display:flex;flex-direction:column;align-items:center;gap:.6rem;font-size:1.4rem;font-weight:700;text-align:center;position:relative}
+.ip .av{width:4.4rem;height:4.4rem;font-size:1.8rem}
+.ip .co{display:flex;align-items:center;gap:.4rem;color:var(--sub);font-weight:600}
+.iphone{border-radius:2.2rem;border:.35rem solid #3a3a3c;background:#0b0b0d;padding:1.6rem .8rem}
+.iphone u{text-decoration:none;font-size:2.8rem;font-weight:800;letter-spacing:-.03em;animation:secret 4.5s var(--ease) infinite alternate}
+@keyframes secret{0%,35%{filter:blur(.9rem)}65%,100%{filter:blur(0)}}
+.iact{display:flex;align-items:center;gap:1.6rem;padding:1.1rem 1.4rem;font-size:1.35rem;line-height:1.32}
+.iact .btn{flex:none;width:12rem;font-size:1.3rem;min-height:3.6rem;padding:0;pointer-events:none}
+.iflow{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}
+.iflow span{padding:.7rem 1.2rem;border-radius:999px;font-size:1.3rem;font-weight:700;background:var(--glass2)}
+.iflow .s{background:rgba(10,132,255,.28);color:#8cc4ff}.iflow .h{background:rgba(255,214,10,.2);color:var(--gold)}.iflow .a{background:linear-gradient(155deg,#ffe36b,#ffb000);color:#271900}
+.ihint{padding:1.2rem 1.6rem;font-size:1.55rem;font-weight:600}.ihint small{display:block;font-size:1.05rem;color:var(--sub)}
+.ires{display:flex;align-items:center;gap:1.3rem;padding:1.1rem 1.5rem;font-size:1.6rem;font-weight:700}
+.ires .av{width:3.6rem;height:3.6rem;font-size:1.4rem}.ires small{display:block;font-size:1.15rem;color:var(--sub);font-weight:600}.ires .r{margin-left:auto;text-align:right}
+.ires.w{background:rgba(255,214,10,.16);box-shadow:0 0 0 2px var(--gold),0 0 40px rgba(255,214,10,.3)}.ires.f{opacity:.55}
+.itip{padding:1.4rem 1.7rem;font-size:1.45rem;line-height:1.35}.itip b{display:block;font-size:1.65rem;color:var(--gold)}
 </style>
 </head>
 <body>
@@ -215,8 +244,35 @@ function updateLobby(v) {
   const k = v.isHost + '|' + (ps.length >= 2);
   if ($('#lpa').dataset.k !== k) {
     $('#lpa').dataset.k = k;
-    $('#lpa').innerHTML = v.isHost ? `<button class="btn primary" id="bStart" ${ps.length < 2 ? 'disabled' : ''}>Spiel starten</button><button class="btn" id="bSet">Einstellungen und eigene Fragen</button>` : '<p class="sub">Die Spielleitung startet gleich.</p>';
+    $('#lpa').innerHTML = v.isHost ? `<button class="btn primary" id="bStart" ${ps.length < 2 ? 'disabled' : ''}>Spiel starten</button><button class="btn" id="bSet">Einstellungen und eigene Fragen</button><button class="btn" data-intro="0">So geht’s</button>` : '<p class="sub">Die Spielleitung startet gleich.</p>';
   }
+}
+
+/* ---------- Erklärung für Anfänger ---------- */
+function buildIntro(v) {
+  const n = v.intro, last = INTRO.length - 1, coins = fmt(v.players[0]?.coins ?? 10000), [sb, bb] = v.blinds.map(fmt);
+  const P3 = [{ name: 'Oma', color: '#FF453A' }, { name: 'Papa', color: '#0A84FF' }, { name: 'Lena', color: '#30D158' }];
+  const quest = '<div class="iq glass rise d1"><small>Beispielfrage</small>Wie viele Plätzchen sind in der Keksdose?</div>';
+  const actRow = (cls, name, text, d) => `<div class="iact glass rise d${d}"><span class="btn ${cls}">${name}</span><span>${text}</span></div>`;
+  const res = (p, est, off, right, cls, d) => `<div class="ires glass rise ${cls}" style="animation-delay:${d}s">${avatar(p)}<div>${p.name}: ${est}<small>${off} daneben</small></div><div class="r">${right}</div></div>`;
+  const pages = [
+    [`<p>Es kommt eine Frage, deren Antwort kaum jemand genau weiß. Ihr <b>schätzt</b> und <b>wettet Coins</b> darauf, dass ihr am nächsten dran seid.</p><p>Wer am Ende die meisten Coins hat, gewinnt das Spiel.</p>`,
+      `<div class="irow">${P3.map((p, i) => `<div class="ip glass rise d${i + 1}">${avatar(p)}${p.name}<span class="co num">${COIN} ${coins}</span></div>`).join('')}</div><p class="sub rise d4" style="font-size:1.35rem;text-align:center">Alle starten mit gleich vielen Coins.</p>`],
+    [`<p>Tippe deine Schätzung in <b>dein eigenes Handy</b>. Nur du siehst deine Zahl. Nicht verraten!</p><p>Sie muss nicht stimmen. Es reicht, wenn du näher dran bist als die anderen.</p>`,
+      quest + `<div class="irow">${P3.map((p, i) => `<div class="ip iphone rise d${i + 2}">${avatar(p)}${p.name}<u class="num" style="animation-delay:${i * .25}s">${[60, 30, 45][i]}</u></div>`).join('')}</div>`],
+    [`<p>Reihum entscheidet jeder am Handy, wie viel ihm seine Schätzung wert ist. Alle gesetzten Coins kommen in den <b>Pot</b>.</p><p class="note">Damit immer etwas im Pot liegt, zahlen zwei Leute einen kleinen Pflichteinsatz: ${sb} Coins (Small Blind) und ${bb} Coins (Big Blind). Das wechselt mit jeder Frage und passiert automatisch.</p>`,
+      actRow('primary', 'Mitgehen', 'Du zahlst so viel wie die anderen und bleibst dabei.', 1) + actRow('blue', 'Erhöhen', 'Du setzt mehr. Die anderen müssen mitziehen oder aussteigen.', 2) + actRow('red', 'Aussteigen', 'Du bist bei dieser Frage raus. Schon gesetzte Coins sind weg.', 3) + actRow('', 'Schieben', 'Kostet nichts. Geht nur, wenn du nichts nachzahlen musst.', 4)],
+    [`<p>Nach jeder Setzrunde wird hier am <b>großen Bildschirm</b> etwas aufgedeckt. Danach setzt ihr wieder.</p><p>Deine Schätzung bleibt, wie sie ist. Aber du merkst immer besser, ob sie gut ist, und kannst <b>erhöhen oder aussteigen</b>.</p>`,
+      `<div class="iflow rise d1">${[['', 'Schätzen'], ['s', 'Setzen'], ['h', 'Hinweis 1'], ['s', 'Setzen'], ['h', 'Hinweis 2'], ['s', 'Setzen'], ['a', 'Antwort'], ['s', 'Setzen']].map(([c, t], i) => `<span class="${c} pop" style="animation-delay:${.2 + i * .18}s">${t}</span>`).join('')}</div>${quest}<div class="ihint glass rise d4"><small>Hinweis 1</small>Es sind mehr, als ein Skatspiel Karten hat.</div><div class="ihint glass rise d5"><small>Hinweis 2</small>Es sind weniger als 50.</div>`],
+    [`<p>Wer <b>am nächsten dran</b> ist, bekommt den ganzen Pot. Aber nur, wer <b>nicht ausgestiegen</b> ist!</p><p>Im Beispiel lag Lena am besten, ist aber ausgestiegen. Deshalb gewinnt Oma.</p>`,
+      `<div class="iq glass rise d1"><small>Richtige Antwort</small>48 Plätzchen</div>` + res(P3[1], 30, 18, 'verliert', '', .5) + res(P3[2], 45, 3, 'ausgestiegen', 'f', 1) + res(P3[0], 60, 12, 'gewinnt den Pot', 'w', 1.6)],
+    [`<p>Du hast keine Ahnung? <b>Setz trotzdem hoch!</b> Wenn alle anderen aussteigen, gewinnst du sofort, egal wie falsch deine Zahl ist.</p><p>Keine Sorge: Dein Handy sagt dir immer, wann du dran bist und was du tun kannst.</p>`,
+      `<div class="itip glass rise d1"><b>All-in</b>Du setzt alles, was du hast. Danach bleibst du ohne weitere Kosten bis zum Schluss dabei.</div><div class="itip glass rise d2"><b>Keine Coins mehr?</b>Dann bist du raus. Außer jemand schenkt dir zwischen zwei Fragen welche.</div><div class="itip glass rise d3"><b>Lieber vorsichtig?</b>Früh aussteigen kostet wenig. Die nächste Frage kommt bestimmt.</div>`]
+  ];
+  stage.innerHTML = `<section class="intro"><div class="ibars">${INTRO.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="ibody"><div class="txt"><p class="kicker rise" style="margin:0 0 .6rem;font-size:1.3rem;color:var(--gold)">So geht’s · ${n + 1} von ${INTRO.length}</p><h1 class="rise d1">${INTRO[n]}</h1><div class="rise d2">${pages[n][0]}</div></div><div class="demo">${pages[n][1]}</div></div>
+    <div class="inav">${v.isHost ? `<button class="btn" data-intro="${n - 1}">Zurück</button>${n < last ? `<button class="btn sp" id="introEnd" style="background:transparent;color:var(--sub)">Überspringen</button><button class="btn primary" data-intro="${n + 1}">Weiter</button>` : `<button class="btn gold sp" id="introEnd">${v.introStart ? 'Alles klar, los geht’s!' : 'Fertig'}</button>`}` : ''}</div></section>`;
+  Sound.pop();
 }
 
 /* ---------- Spieltisch ---------- */
@@ -375,7 +431,7 @@ function buildEnd(v) {
 /* ---------- Spielleitung ---------- */
 function hostbar(v) {
   const box = $('#hb');
-  if (!v.isHost) { box.innerHTML = ''; hbKey = ''; return; }
+  if (!v.isHost || (v.phase === 'lobby' && v.intro >= 0)) { box.innerHTML = ''; hbKey = ''; return; }
   const L = v.phase === 'lobby' ? [] : hostActions(v);
   const key = JSON.stringify(L) + v.phase;
   if (key === hbKey) return; hbKey = key;
@@ -450,12 +506,14 @@ function fx(e) {
 }
 function render() {
   const v = V;
-  const key = v.phase === 'lobby' ? 'lobby' : v.phase === 'end' ? 'end' : v.phase === 'showdown' ? 'sd' + v.qi : 'game' + v.qi + '|' + (v.q && v.q.q);
+  const intro = v.phase === 'lobby' && v.intro >= 0;
+  const key = intro ? 'intro' + v.intro + v.isHost : v.phase === 'lobby' ? 'lobby' : v.phase === 'end' ? 'end' : v.phase === 'showdown' ? 'sd' + v.qi : 'game' + v.qi + '|' + (v.q && v.q.q);
   if (key !== built) {
     built = key;
-    if (v.phase === 'lobby') buildLobby(v); else if (v.phase === 'end') buildEnd(v); else if (v.phase === 'showdown') buildShowdown(v); else buildGame(v);
+    if (intro) buildIntro(v); else if (v.phase === 'lobby') buildLobby(v); else if (v.phase === 'end') buildEnd(v); else if (v.phase === 'showdown') buildShowdown(v); else buildGame(v);
   }
-  if (v.phase === 'lobby') updateLobby(v);
+  if (intro) $$('.sheet-bg').forEach(x => x.remove());
+  else if (v.phase === 'lobby') updateLobby(v);
   else if (v.phase === 'estimate' || v.phase === 'bet') updateGame(v);
   else if (v.phase === 'showdown') patchSeats(v, !revealed);
   hostbar(v);
@@ -495,15 +553,21 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.kick) return act('kick', { id: +b.dataset.kick });
   if (b.dataset.ha != null) { const a = $('#hb')._acts[+b.dataset.ha]; return act(a.type, a.extra || {}); }
+  if (b.dataset.intro) return act('intro', { step: +b.dataset.intro });
+  if (b.id === 'introEnd') return act('introEnd');
   if (b.id === 'bStart') return act('start');
   if (b.id === 'bSet') return settings();
   if (b.id === 'bMenu') return menu();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.sheet-bg').forEach(x => x.remove()); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.sheet-bg').forEach(x => x.remove());
+  if (V && V.isHost && V.phase === 'lobby' && V.intro >= 0 && !e.repeat) {
+    if (e.key === 'ArrowRight' && V.intro < INTRO.length - 1) act('intro', { step: V.intro + 1 });
+    if (e.key === 'ArrowLeft') act('intro', { step: V.intro - 1 });
+  } });
 try { Sound.on = localStorage.getItem('sp-sound') !== '0'; } catch (x) { }
 document.addEventListener('timeup', () => { if (V && V.phase === 'estimate') { island('Die Zeit ist um!'); render(); } });
 snow(80); keepAwake();
-window.onQR = () => { qrDrawn = ''; if (V && V.phase === 'lobby') drawQR(V); };
+window.onQR = () => { qrDrawn = ''; if (V && V.phase === 'lobby' && V.intro < 0) drawQR(V); };
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" onload="window.onQR && window.onQR()"></script>

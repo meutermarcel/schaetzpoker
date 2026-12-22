@@ -3,7 +3,8 @@
 const Engine = (() => {
   const COLORS = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#64D2FF', '#0A84FF', '#BF5AF2', '#FF375F', '#AC8E68', '#5E5CE6', '#66D4CF', '#FF6482'];
   const defaultSettings = () => ({ coins: 10000, sb: 10, every: 4, rounds: 10, time: 60, endless: false, showAll: false, custom: '', onlyCustom: false });
-  const fresh = () => ({ phase: 'lobby', settings: defaultSettings(), players: [], deck: [], qi: -1, dealer: -1, sbi: -1, bbi: -1, cb: 0, minr: 0, cur: -1, stage: 0, result: null, estEnd: 0, events: [], seq: 0, nextId: 1, used: [] });
+  const fresh = () => ({ phase: 'lobby', settings: defaultSettings(), players: [], deck: [], qi: -1, dealer: -1, sbi: -1, bbi: -1, cb: 0, minr: 0, cur: -1, stage: 0, result: null, intro: -1, introStart: false, introDone: false, estEnd: 0, events: [], seq: 0, nextId: 1, used: [] });
+  const INTRO_STEPS = 6;   // Seiten der Erklärung für Anfänger
   let S = fresh(), HISTORY = [], autoT = null;
   const seen = {};
   const E = { url: '', onAuto: () => { } };
@@ -79,7 +80,7 @@ const Engine = (() => {
     const own = custom.slice(0, rounds);
     S.deck = shuffle([...own, ...(only ? [] : pickBuiltin(rounds - own.length))]);
     P().forEach(p => p.coins = Math.max(10, +st.coins || 10000));
-    S.qi = -1; S.dealer = -1;
+    S.qi = -1; S.dealer = -1; S.intro = -1;
     event('start', null, 'Das Spiel beginnt!');
     startHand();
     return null;
@@ -201,7 +202,7 @@ const Engine = (() => {
     const idof = i => i >= 0 && i < pl.length ? pl[i].id : null;
     const pot = pl.reduce((s, p) => s + p.total, 0);
     const v = {
-      phase: ph, seq: S.seq, events: S.events, q, qi: S.qi, deckLen: S.deck.length, endless: !!S.settings.endless, showAll: !!S.settings.showAll, estEnd: ph === 'estimate' ? S.estEnd : 0, stage: S.stage, cb: S.cb, pot,
+      phase: ph, intro: ph === 'lobby' ? S.intro : -1, introStart: S.introStart, seq: S.seq, events: S.events, q, qi: S.qi, deckLen: S.deck.length, endless: !!S.settings.endless, showAll: !!S.settings.showAll, estEnd: ph === 'estimate' ? S.estEnd : 0, stage: S.stage, cb: S.cb, pot,
       cur: ph === 'bet' ? idof(S.cur) : null, dealer: idof(S.dealer), sb: idof(S.sbi), bb: idof(S.bbi), blinds: blinds(),
       result: S.result, url: E.url, canUndo: HISTORY.length > 0,
       players: pl.map(p => ({ id: p.id, name: p.name, color: p.color, coins: p.coins, bet: p.bet, total: p.total, folded: p.folded,
@@ -225,7 +226,7 @@ const Engine = (() => {
 
   /* ---------- Aktionen ----------
      Rückgabe: { error, changed, gone: [tokens] } */
-  const HOST = new Set(['start', 'next', 'settings', 'kick', 'undo', 'force', 'actFor', 'skipq', 'end', 'lobby', 'reset', 'host', 'continue']);
+  const HOST = new Set(['start', 'intro', 'introEnd', 'next', 'settings', 'kick', 'undo', 'force', 'actFor', 'skipq', 'end', 'lobby', 'reset', 'host', 'continue']);
   function handle(body, local) {
     const r = { error: null, changed: true, gone: [] };
     let snapped = false;
@@ -312,8 +313,23 @@ const Engine = (() => {
       event('undo', null, 'Rückgängig gemacht');
       return r;
     }
+    /* Erklärung für Anfänger: kommt einmal vor dem ersten Spiel, danach nur noch auf Wunsch */
+    if (t === 'intro') {
+      if (ph !== 'lobby') return err('Die Erklärung gibt es nur vor dem Spiel.');
+      if (S.intro < 0) S.introStart = false;
+      S.intro = Math.max(-1, Math.min(INTRO_STEPS - 1, Math.floor(+body.step || 0)));
+      return r;
+    }
+    if (t === 'start' && ph === 'lobby' && !S.introDone && S.intro < 0 && P().filter(p => !p.left).length >= 2) { S.intro = 0; S.introStart = true; return r; }
+    if (t === 'introEnd') {
+      if (ph !== 'lobby' || S.intro < 0) { r.changed = false; return r; }
+      const go = S.introStart;
+      if (go || S.intro === INTRO_STEPS - 1) S.introDone = true;
+      S.intro = -1; S.introStart = false;
+      if (!go) return r;
+    }
     snapshot(); snapped = true;
-    if (t === 'start') { if (ph !== 'lobby') return err('Das Spiel läuft schon.'); const e = startGame(); if (e) return err(e); }
+    if (t === 'start' || t === 'introEnd') { if (ph !== 'lobby') return err('Das Spiel läuft schon.'); const e = startGame(); if (e) return err(e); }
     else if (t === 'next') { if (ph !== 'showdown') return err('Die Runde ist noch nicht vorbei.'); startHand(); }
     else if (t === 'force') {
       if (ph !== 'estimate') return err('Gerade wird nicht geschätzt.');

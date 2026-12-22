@@ -28,6 +28,7 @@ SAVEFILE = os.path.join(BASE, "spielstand.json")
 with open(os.path.join(BASE, "fragen.json"), encoding="utf-8") as f:
     QUESTIONS = json.load(f)
 
+INTRO_STEPS = 6  # Seiten der Erklärung für Anfänger
 COLORS = ["#FF453A", "#FF9F0A", "#FFD60A", "#30D158", "#64D2FF", "#0A84FF",
           "#BF5AF2", "#FF375F", "#AC8E68", "#5E5CE6", "#66D4CF", "#FF6482"]
 LOCK = threading.RLock()
@@ -46,6 +47,7 @@ def fresh():
     return {"phase": "lobby", "settings": default_settings(), "players": [],
             "deck": [], "qi": -1, "dealer": -1, "sbi": -1, "bbi": -1,
             "cb": 0, "minr": 0, "cur": -1, "stage": 0, "result": None, "estEnd": 0,
+            "intro": -1, "introStart": False, "introDone": False,
             "events": [], "seq": 0, "nextId": 1, "hostKey": "", "used": []}
 
 
@@ -196,7 +198,7 @@ def start_game():
     S["deck"] = deck
     for p in P():
         p["coins"] = max(10, int(st.get("coins") or 10000))
-    S["qi"], S["dealer"] = -1, -1
+    S["qi"], S["dealer"], S["intro"] = -1, -1, -1
     event("start", text="Das Spiel beginnt!")
     start_hand()
     return None
@@ -408,6 +410,7 @@ def view(pid, local):
     show_all = bool(S["settings"].get("showAll"))
     v = {"now": int(time.time() * 1000), "endless": bool(S["settings"].get("endless")), "showAll": show_all,
          "estEnd": S["estEnd"] if ph == "estimate" else 0,
+         "intro": S["intro"] if ph == "lobby" else -1, "introStart": S["introStart"],
          "phase": ph, "seq": S["seq"], "events": S["events"], "q": q, "qi": S["qi"],
          "deckLen": len(S["deck"]), "stage": S["stage"], "cb": S["cb"], "pot": pot,
          "cur": idof(S["cur"]) if ph == "bet" else None, "dealer": idof(S["dealer"]),
@@ -466,7 +469,7 @@ def changed():
 
 
 # ---------------------------------------------------------------- actions
-HOST_ACTS = {"start", "next", "settings", "kick", "undo", "force", "actFor",
+HOST_ACTS = {"start", "intro", "introEnd", "next", "settings", "kick", "undo", "force", "actFor",
              "skipq", "end", "lobby", "reset", "host", "continue"}
 
 
@@ -583,8 +586,29 @@ def _handle(body, local):
             start_clock()
         event("undo", text="Rückgängig gemacht")
         return None
+    # Erklärung für Anfänger: kommt einmal vor dem ersten Spiel, danach nur noch auf Wunsch
+    if t == "intro":
+        if ph != "lobby":
+            return "Die Erklärung gibt es nur vor dem Spiel."
+        if S["intro"] < 0:
+            S["introStart"] = False
+        S["intro"] = max(-1, min(INTRO_STEPS - 1, int(parse_num(body.get("step")) or 0)))
+        return None
+    if t == "start" and ph == "lobby" and not S["introDone"] and S["intro"] < 0 \
+            and sum(1 for p in P() if not p["left"]) >= 2:
+        S["intro"], S["introStart"] = 0, True
+        return None
+    if t == "introEnd":
+        if ph != "lobby" or S["intro"] < 0:
+            return None
+        go = S["introStart"]
+        if go or S["intro"] == INTRO_STEPS - 1:
+            S["introDone"] = True
+        S["intro"], S["introStart"] = -1, False
+        if not go:
+            return None
     snapshot()
-    if t == "start":
+    if t in ("start", "introEnd"):
         if ph != "lobby":
             return "Das Spiel läuft schon."
         return start_game()
