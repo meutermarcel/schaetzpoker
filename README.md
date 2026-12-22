@@ -45,6 +45,7 @@ Weitere Regeln:
 |---|---|
 | `/` | Website-Version für GitHub Pages: `index.html` ist der große Bildschirm, `play.html` das Handy |
 | `laptop-version/` | Python-Server: läuft auf dem Laptop im Heimnetz (ohne Internet) oder auf Render.com (`render.yaml`) |
+| `pc/` | PC-Version ohne Handys: allein gegen Computer-Gegner oder zu mehreren an einem PC. Eine einzige Datei, läuft auch ohne Internet. Online: https://meutermarcel.github.io/schaetzpoker/pc/ |
 | `einzelgeraet/` | Erste Version: ein Gerät, das herumgereicht wird |
 
 ### Technik der Website
