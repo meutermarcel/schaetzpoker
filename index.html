@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schätz-Poker – Großer Bildschirm</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261222">
 <style>
-html{font-size:clamp(12px,1.02vw,30px)}
+html{font-size:clamp(9px,min(1.02vw,1.81vh),44px)}
 body{overflow:hidden}
 #stage{height:100%;display:flex;flex-direction:column}
 .sub{color:var(--sub)}
@@ -39,7 +39,8 @@ body{overflow:hidden}
 .lp-actions .btn{font-size:1.15rem;min-height:3.6rem;padding:0 2rem}
 
 /* Spiel */
-.top{display:flex;align-items:center;justify-content:space-between;padding:1.4rem 2.5rem 0;gap:1rem}
+.top{display:flex;align-items:center;padding:1.4rem 2.5rem 0;gap:1.6rem}
+#island{top:4.9rem;font-size:1.15rem;transform:translate(-50%,-250%)}
 .chips{display:flex;gap:.6rem}
 .chip{background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:.45rem 1.1rem;font-weight:600;font-size:1rem}
 .main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 22rem;gap:2.2rem;padding:1.6rem 2.5rem 1rem;align-items:center}
@@ -74,7 +75,7 @@ body{overflow:hidden}
 .ring .fg{stroke:var(--green);stroke-linecap:round;transition:stroke-dashoffset .8s var(--ease);transform:rotate(-90deg);transform-origin:50% 50%}
 
 .seats{display:flex;flex-wrap:wrap;justify-content:center;gap:1.1rem;padding:1.4rem 2.5rem 2rem}
-.seat{width:12.6rem;padding:1rem 1.1rem;border-radius:24px;background:var(--glass);border:1px solid var(--line);position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.15rem .85rem;align-items:center;transition:transform .7s var(--spring),opacity .5s,background .4s}
+.seat{flex:1 1 12.6rem;max-width:15.2rem;padding:1rem 1.1rem;border-radius:24px;background:var(--glass);border:1px solid var(--line);position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.15rem .85rem;align-items:center;transition:transform .7s var(--spring),opacity .5s,background .4s}
 .seat .av{grid-row:span 2;width:3.3rem;height:3.3rem;font-size:1.35rem}
 .seat .nm{font-weight:700;font-size:1.2rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seat .co{font-size:1.1rem;color:var(--sub);display:flex;gap:.35rem;align-items:center;font-weight:600}
@@ -98,21 +99,28 @@ body{overflow:hidden}
 .ansrow{display:flex;align-items:baseline;gap:1.2rem;flex-wrap:wrap}
 .ansnum{font-size:7rem;font-weight:800;letter-spacing:-.05em;line-height:1}
 .ansunit{font-size:2.2rem;font-weight:700;color:var(--sub)}
-.line{position:relative;height:15rem;margin-top:.6rem;padding:0 2rem}
+.line{position:relative;margin-top:.6rem}
 .axis{position:absolute;left:3%;right:3%;bottom:3.4rem;height:4px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.35) 50%,rgba(255,255,255,.05))}
 .amark{position:absolute;left:50%;bottom:2.2rem;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.3rem}
 .amark i{width:4px;height:12rem;background:linear-gradient(var(--gold),transparent);border-radius:2px;opacity:.85}
 .amark span{position:absolute;bottom:-2rem;white-space:nowrap;font-weight:700;color:var(--gold);font-size:1.05rem}
-.dot{position:absolute;bottom:3.4rem;transform:translate(-50%,50%) scale(0);display:flex;flex-direction:column;align-items:center;transition:transform .8s var(--spring),opacity .4s;opacity:0}
-.dot.show{transform:translate(-50%,50%) scale(1);opacity:1}
-.dot .av{width:3.6rem;height:3.6rem;font-size:1.4rem;border:3px solid #000}
-.dot .lab{position:absolute;bottom:calc(100% + .4rem);background:#111;border:1px solid var(--line);border-radius:12px;padding:.25rem .6rem;white-space:nowrap;font-weight:700;font-size:.95rem;text-align:center;line-height:1.2}
-.dot .lab small{display:block;color:var(--sub);font-weight:600;font-size:.8rem}
-.dot.fold{opacity:.4}
-.dot.win .av{box-shadow:0 0 0 4px var(--gold),0 0 40px var(--gold)}
-.dot.win .lab{background:var(--gold);color:#271900;border-color:var(--gold)}
+.stems{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.stems line{stroke:rgba(255,255,255,.3);stroke-width:2;opacity:0;transition:opacity .5s}
+.stems line.show{opacity:1}
+.mk{position:absolute;bottom:3.5rem;width:1.3rem;height:1.3rem;border-radius:50%;background:var(--c);border:3px solid #000;transform:translate(-50%,50%) scale(0);transition:transform .6s var(--spring)}
+.mk.show{transform:translate(-50%,50%) scale(1)}
+.dot{position:absolute;width:14rem;display:flex;align-items:center;gap:.6rem;padding:.4rem .8rem .4rem .4rem;border-radius:999px;background:#141416;border:1px solid var(--line);transform:translateX(-50%) scale(0);transition:transform .8s var(--spring),opacity .4s;opacity:0}
+.dot.show{transform:translateX(-50%) scale(1);opacity:1}
+.dot .av{width:2.7rem;height:2.7rem;font-size:1.05rem}
+.dot .lab{flex:1;font-weight:700;font-size:1.1rem;line-height:1.2;white-space:nowrap}
+.dot .lab small{display:block;overflow:hidden;text-overflow:ellipsis}
+.dot .lab b{display:flex;gap:.45rem}.dot .lab i{font-style:normal;overflow:hidden;text-overflow:ellipsis}.dot .lab u{text-decoration:none;flex:none;margin-left:auto}
+.dot .lab small{color:var(--sub);font-weight:600;font-size:.85rem}
+.dot.fold.show{opacity:.45}
+.dot.win{background:var(--gold);color:#271900;border-color:var(--gold);box-shadow:0 0 40px rgba(255,214,10,.6)}
 .dot.win .lab small{color:#5a3d00}
-.dot.edge .lab::after{content:" ›"}
+.sd.many{gap:.4rem;padding-top:1.3rem}.sd.many .ansnum{font-size:5rem}.sd.many .banner{min-height:4rem}.sd.many .banner h2{font-size:2.8rem}
+.sd.many ~ .seats,.sd.many .seats{gap:.8rem;padding:.6rem 2.5rem .8rem}
 .banner{min-height:5rem;display:flex;align-items:center;justify-content:center;gap:1.4rem;text-align:center}
 .banner h2{font-size:3.4rem;font-weight:800;letter-spacing:-.04em}
 
@@ -144,15 +152,20 @@ body{overflow:hidden}
 </style>
 </head>
 <body>
+<script>
+// Handy versehentlich auf der Fernseher-Seite? Weiter zur Code-Eingabe (mit ?tv bleibt man hier)
+if (matchMedia('(max-width:700px) and (pointer:coarse)').matches && !/[?&]tv\b/.test(location.search)) location.replace('play.html');
+</script>
 <div class="aurora"></div>
 <main id="stage"><div class="lobby"><div><p class="kicker">Heiligabend-Edition</p><h1 class="display gradtext">Schätz-Poker</h1><p class="lead">Verbinde mit dem Spiel …</p></div></div></main>
 <div id="hb"></div>
 <div id="conn">Keine Verbindung zum Internet – die Handys sehen gerade nichts Neues</div>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="fragen.js"></script>
-<script src="engine.js"></script>
-<script src="net.js"></script>
-<script src="common.js"></script>
+<script>window.mqtt || document.write('<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"><\/script>')</script>
+<script src="fragen.js?v=20261222"></script>
+<script src="engine.js?v=20261222"></script>
+<script src="net.js?v=20261222"></script>
+<script src="common.js?v=20261222"></script>
 <script>
 {
 const stage = $('#stage');
@@ -187,7 +200,7 @@ function buildLobby(v) {
 function drawQR(v) {
   const el = $('#qr'); if (!el || qrDrawn === v.url) return;
   $('#code').textContent = CODE;
-  $('#url').textContent = v.url.replace(/^https?:\/\//, '').replace(/play\.html\?c=.*$/, '');
+  $('#url').textContent = v.url.replace(/^https?:\/\//, '').replace(/\?c=.*$/, '');
   if (!window.QRCode) { el.textContent = 'QR-Code braucht Internet – bitte die Adresse eintippen'; return; }
   el.innerHTML = ''; qrDrawn = v.url;
   new QRCode(el, { text: v.url, width: 512, height: 512, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.M });
@@ -225,7 +238,7 @@ function hintCard(n, label, cls = '') {
 }
 function buildGame(v) {
   stage.innerHTML = `<section style="display:contents">
-    <header class="top"><div class="brand">${COIN} Schätz-Poker</div><div class="chips"><span class="chip num" id="gq"></span><span class="chip num" id="gb"></span></div><div style="width:18rem"></div></header>
+    <header class="top"><div class="brand">${COIN} Schätz-Poker</div><div class="chips"><span class="chip num" id="gq"></span><span class="chip num" id="gb"></span></div></header>
     <div class="main">
       <div><p class="qlabel rise" id="glabel"></p><h1 class="question rise d1" id="gtext"></h1>
         <div class="hints rise d2">${hintCard(1, 'Hinweis 1')}${hintCard(2, 'Hinweis 2')}${hintCard(3, 'Antwort', 'ans')}</div></div>
@@ -242,6 +255,8 @@ function patchSeats(v, hideWins) {
     let el = box.querySelector(`.seat[data-id="${p.id}"]`);
     if (!el) {
       el = document.createElement('div'); el.className = 'seat pop'; el.dataset.id = p.id; el.style.animationDelay = (k * 70) + 'ms';
+      // sonst startet die Einblendung nach jedem Zug von vorn
+      setTimeout(() => { el.classList.remove('pop'); el.style.animationDelay = ''; }, k * 70 + 700);
       el.innerHTML = `<span class="ok">${CHECK}</span>${avatar(p)}<div class="nm"></div><div class="co">${COIN}<span class="num"></span></div><div class="st"></div><div class="bet hide">${COIN}<span class="num"></span></div>`;
       box.appendChild(el);
     }
@@ -276,7 +291,7 @@ function updateGame(v) {
   $('#gb').textContent = `Blinds ${fmt(v.blinds[0])} / ${fmt(v.blinds[1])}`;
   $('#glabel').textContent = `Frage ${v.qi + 1}`;
   if ($('#gtext').textContent !== q.q) $('#gtext').textContent = q.q || '';
-  const vals = [q.h1, q.h2, q.a != null ? `${fmt(q.a)} ${q.u || ''}` : null];
+  const vals = [q.h1, q.h2, q.a != null ? `${fmtA(q.a, q)} ${q.u || ''}` : null];
   $$('.hint').forEach((h, i) => {
     if (vals[i] != null) h.querySelector('.back p').textContent = vals[i];
     h.classList.toggle('open', vals[i] != null);
@@ -317,13 +332,20 @@ function buildShowdown(v) {
     const raw = (p.est - a) / maxd, x = 50 + 44 * Math.max(-1, Math.min(1, raw));
     return { p, x, d: Math.abs(p.est - a), edge: Math.abs(raw) > 1 };
   }).sort((m, n) => m.x - n.x);
-  const lastX = [];
-  order.forEach(o => { let row = 0; while (lastX[row] != null && o.x - lastX[row] < 9) row++; o.row = Math.min(row, 3); lastX[o.row] = o.x; });
-  stage.innerHTML = `<section class="sd">
+  // Karten nebeneinander verteilen, damit sich nichts verdeckt; eine Linie zeigt zur echten Stelle
+  const rows = Math.max(1, Math.ceil(order.length / 6)), colW = 15.7, lo = 7.8, hi = 92.2;
+  for (let r = 0; r < rows; r++) {
+    const L = order.filter((_, i) => i % rows === r);
+    L.forEach((o, i) => { o.row = r; o.cx = Math.max(o.x, i ? L[i - 1].cx + colW : lo); });
+    L.forEach((o, i) => { o.cx = Math.min(o.cx, hi - (L.length - 1 - i) * colW); });
+  }
+  stage.innerHTML = `<section class="sd${rows > 1 ? ' many' : ''}">
     <p class="q rise">${esc(q.q)}</p>
     <div class="ansrow rise d1"><span class="ansnum num" id="ansnum">0</span><span class="ansunit">${esc(q.u || '')}</span></div>
-    <div class="line rise d2"><div class="axis"></div><div class="amark"><i></i><span>Richtige Antwort</span></div>
-      ${order.map(o => `<div class="dot ${o.p.folded ? 'fold' : ''} ${o.edge ? 'edge' : ''}" data-id="${o.p.id}" style="left:${o.x}%;bottom:${3.4 + o.row * 4.3}rem">${avatar(o.p)}<div class="lab">${esc(o.p.name)}: ${fmt(o.p.est)}<small>${o.d === 0 ? 'genau richtig!' : 'daneben um ' + fmt(+o.d.toFixed(2))}${o.p.folded ? ' · ausgestiegen' : ''}</small></div></div>`).join('')}
+    <div class="line rise d2" style="height:${7.2 + rows * 4.1}rem"><div class="axis"></div><div class="amark"><i style="height:${4 + rows * 4.1}rem"></i><span>Richtige Antwort</span></div>
+      <svg class="stems">${order.map(o => `<line data-id="${o.p.id}" x1="${o.x}%" x2="${o.cx}%" y1="${3.7 + rows * 4.1}rem" y2="${(rows - o.row) * 4.1 - 1}rem"/>`).join('')}</svg>
+      ${order.map(o => `<i class="mk" data-id="${o.p.id}" style="left:${o.x}%;--c:${esc(o.p.color)}"></i>`).join('')}
+      ${order.map(o => `<div class="dot ${o.p.folded ? 'fold' : ''}" data-id="${o.p.id}" style="left:${o.cx}%;bottom:${6.6 + o.row * 4.1}rem">${avatar(o.p)}<div class="lab"><b><i>${esc(o.p.name)}</i><u>${fmtA(o.p.est, q)}</u></b><small>${o.d === 0 ? 'genau richtig!' : 'daneben um ' + fmt(+o.d.toFixed(2))}${o.p.folded ? ' · raus' : ''}</small></div></div>`).join('')}
     </div>
     <div class="banner" id="banner"></div>
     <div class="seats" id="seats"></div></section>`;
@@ -331,12 +353,12 @@ function buildShowdown(v) {
   // Antwort hochzählen
   const el = $('#ansnum'), dec = String(a).includes('.') ? String(a).split('.')[1].length : 0, t0 = performance.now(), dur = reduced ? 1 : 1600;
   Sound.drum();
-  const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.textContent = fmt(+(a * e).toFixed(dec)); if (k < 1) requestAnimationFrame(step); else { el.classList.add('bump'); Sound.chime(); } };
+  const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.textContent = fmtA(+(a * e).toFixed(dec), q); if (k < 1) requestAnimationFrame(step); else { el.classList.add('bump'); Sound.chime(); } };
   requestAnimationFrame(step);
   // Punkte von weit weg nach nah aufdecken
   const seq = order.slice().sort((m, n) => n.d - m.d);
   const base = 2000, gap = reduced ? 50 : 900;
-  seq.forEach((o, k) => sdTimers.push(setTimeout(() => { $(`.dot[data-id="${o.p.id}"]`)?.classList.add('show'); Sound.pop(); }, base + k * gap)));
+  seq.forEach((o, k) => sdTimers.push(setTimeout(() => { $$(`.line [data-id="${o.p.id}"]`).forEach(x => x.classList.add('show')); Sound.pop(); }, base + k * gap)));
   sdTimers.push(setTimeout(() => finishShowdown(), base + seq.length * gap + 600));
 }
 function finishShowdown() {
@@ -452,7 +474,7 @@ const CODE = (saved && saved.code) || newCode();
 Engine.load(saved && saved.S);
 Engine.url = new URL('play.html?c=' + CODE, location.href).href;
 let connT, lastOnline = '';
-const net = makeNet(CODE, onNet, ok => { clearTimeout(connT); if (ok) $('#conn').style.display = 'none'; else connT = setTimeout(() => $('#conn').style.display = 'block', 3000); });
+const net = makeNet(CODE, onNet, (ok, fresh) => { clearTimeout(connT); if (ok) $('#conn').style.display = 'none'; else connT = setTimeout(() => $('#conn').style.display = 'block', 3000); if (fresh && V) publish(); }, true);
 net.sub('act');
 function onView(v) {
   const first = !V; V = v; render();
@@ -460,7 +482,21 @@ function onView(v) {
   const evs = (v.events || []).filter(e => e.seq > seen); seen = Math.max(seen, v.seq);
   evs.forEach((e, k) => setTimeout(() => fx(e), k * 450));
 }
+/* Nur ein Fenster darf das Spiel leiten, sonst kommen sich zwei Spielstände in die Quere */
+let dead = false;
+function claimTab(tries) {
+  navigator.locks.request('sp-host', { ifAvailable: true }, l => {
+    if (l) return new Promise(() => { });
+    if (tries > 0) { setTimeout(() => claimTab(tries - 1), 1500); return; }
+    dead = true; net.close(); $('#conn').remove();
+    $$('.sheet-bg').forEach(x => x.remove()); $('#hb').innerHTML = '';
+    stage.innerHTML = '<section class="lobby"><div><p class="kicker">Schon offen</p><h1 class="display gradtext">Schätz-Poker</h1><p class="lead">Das Spiel läuft bereits in einem anderen Fenster oder Tab. Mach dort weiter – oder schließ es und lade diese Seite neu.</p></div></section>';
+  });
+}
+if (navigator.locks) claimTab(2);
+const nonces = [];
 function publish() {
+  if (dead) return;
   try { localStorage.setItem(SAVE, JSON.stringify({ code: CODE, S: Engine.state() })); } catch (e) { }
   net.pub('state', Engine.view(null, false), true);
   Engine.tokens().forEach(t => net.pub('priv/' + t.token, Engine.view(t.id, false), true));
@@ -468,14 +504,15 @@ function publish() {
   onView(Engine.view(null, true));
 }
 function onNet(topic, body) {
-  if (topic !== 'act' || !body || typeof body !== 'object') return;
+  if (dead || topic !== 'act' || !body || typeof body !== 'object') return;
+  if (body.nonce) { if (nonces.includes(body.nonce)) return; nonces.push(body.nonce); if (nonces.length > 200) nonces.shift(); }
   const r = Engine.handle(body, false);
   r.gone.forEach(t => net.pub('priv/' + t, { gone: true }, true));
   if (body.nonce && typeof body.token === 'string') net.pub('reply/' + body.token, { nonce: body.nonce, error: r.error });
   if ((r.changed && !r.error) || Engine.onlineKey() !== lastOnline) publish();
 }
 Engine.onAuto = publish;
-setInterval(() => { net.pub('hb', { t: Date.now() }); if (Engine.onlineKey() !== lastOnline) publish(); }, 5000);
+setInterval(() => { if (dead) return; net.pub('hb', { t: Date.now() }); if (Engine.onlineKey() !== lastOnline) publish(); }, 5000);
 publish();
 
 document.addEventListener('click', e => {
@@ -489,7 +526,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.sheet-bg').forEach(x => x.remove()); });
 try { Sound.on = localStorage.getItem('sp-sound') !== '0'; } catch (x) { }
-snow(80);
+snow(80); keepAwake();
 window.onQR = () => { qrDrawn = ''; if (V && V.phase === 'lobby') drawQR(V); };
 }
 </script>

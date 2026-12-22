@@ -23,7 +23,7 @@ body{min-height:100%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bott
 .chipbtn .av{width:32px;height:32px;font-size:13px}
 .me{display:flex;align-items:center;gap:12px}
 .me .av{width:44px;height:44px;font-size:17px}
-.me b{display:block;font-size:18px}
+.me b{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .me small{color:var(--sub);font-size:14px}
 .me .mc{margin-left:auto;font-size:26px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:6px}
 .me .hostbtn{margin-left:8px}
@@ -122,13 +122,15 @@ function viewJoin(v) {
 }
 
 /* ---------- Kopfzeile mit eigenen Coins ---------- */
+const sdWait = v => v.phase === 'showdown' && !v.result.foldWin && Date.now() - sdSince < revealMs(v);
+const shownCoins = v => v.me.coins - (sdWait(v) ? v.result.win[v.me.id] || 0 : 0);
 function meHead(v) {
   const m = v.me;
-  return `<header class="me rise">${avatar(m)}<div><b>${esc(m.name)}</b><small id="mesub"></small></div><div class="mc">${COIN}<span class="num" id="mc" data-v="${m.coins}">${fmt(m.coins)}</span></div>${v.isHost && !v.isLocal ? '<button class="btn small hostbtn" id="bHost" aria-label="Spielleitung">Leitung</button>' : ''}</header>`;
+  return `<header class="me rise">${avatar(m)}<div><b>${esc(m.name)}</b><small id="mesub"></small></div><div class="mc">${COIN}<span class="num" id="mc" data-v="${shownCoins(v)}">${fmt(shownCoins(v))}</span></div>${v.isHost && !v.isLocal ? '<button class="btn small hostbtn" id="bHost" aria-label="Spielleitung">Leitung</button>' : ''}</header>`;
 }
 function hintsHTML(q) {
   if (!q) return '';
-  return `<div class="hl" id="hl">${[['Hinweis 1', q.h1], ['Hinweis 2', q.h2]].map(([l, t]) => t ? `<div><b>${l}</b>${esc(t)}</div>` : `<div class="locked"><b>${l}</b>kommt nach der Setzrunde</div>`).join('')}${q.a != null ? `<div class="ans"><b>Richtige Antwort</b><span>${fmt(q.a)} ${esc(q.u || '')}</span></div>` : ''}</div>`;
+  return `<div class="hl" id="hl">${[['Hinweis 1', q.h1], ['Hinweis 2', q.h2]].map(([l, t]) => t ? `<div><b>${l}</b>${esc(t)}</div>` : `<div class="locked"><b>${l}</b>kommt nach der Setzrunde</div>`).join('')}${q.a != null ? `<div class="ans"><b>Richtige Antwort</b><span>${fmtA(q.a, q)} ${esc(q.u || '')}</span></div>` : ''}</div>`;
 }
 
 /* ---------- Lobby ---------- */
@@ -145,7 +147,7 @@ function viewEstimate(v) {
   const m = v.me, q = v.q;
   if (m.folded || m.out) return meHead(v) + `<section class="glass card rise d1"><p class="qn">Frage ${v.qi + 1} von ${v.deckLen}</p><h2 class="q">${esc(q.q)}</h2></section><section class="glass card done rise d2"><b style="font-size:20px">${m.out ? 'Du bist leider ausgeschieden' : 'Du setzt diese Frage aus'}</b><p class="sub">Schau einfach am großen Bildschirm zu.</p></section>`;
   const top = meHead(v) + `<section class="glass card rise d1"><p class="qn">Frage ${v.qi + 1} von ${v.deckLen}</p><h2 class="q">${esc(q.q)}</h2></section>`;
-  if (m.est != null && !editing) return top + `<section class="glass card done rise d2"><span class="tick">${CHECK}</span><p class="sub">Deine geheime Schätzung</p><span class="big num">${fmt(m.est)} <span style="font-size:20px;color:var(--sub)">${esc(q.u || '')}</span></span><p class="sub" id="estwait"></p><button class="btn small" id="bEdit" style="margin-top:6px">Ändern</button></section>`;
+  if (m.est != null && !editing) return top + `<section class="glass card done rise d2"><span class="tick">${CHECK}</span><p class="sub">Deine geheime Schätzung</p><span class="big num">${fmtA(m.est, q)} <span style="font-size:20px;color:var(--sub)">${esc(q.u || '')}</span></span><p class="sub" id="estwait"></p><button class="btn small" id="bEdit" style="margin-top:6px">Ändern</button></section>`;
   return top + `<form class="glass card rise d2" id="ef"><label for="est" style="margin-top:0">Deine geheime Schätzung</label><input class="estin num" id="est" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="?" value="${m.est != null ? esc(String(m.est).replace('.', ',')) : ''}">${q.u ? `<p class="unit">${esc(q.u)}</p>` : ''}<button class="btn gold big full" style="margin-top:14px">Schätzung abgeben</button><p class="err" id="eerr"></p><p class="sub" style="font-size:14px;text-align:center">Niemand sieht deine Zahl – bis zur Auflösung.</p></form>`;
 }
 
@@ -153,7 +155,7 @@ function viewEstimate(v) {
 function viewBet(v) {
   const q = v.q;
   return meHead(v) + `<section class="glass card rise d1"><p class="qn">Frage ${v.qi + 1} von ${v.deckLen}</p><h2 class="q">${esc(q.q)}</h2><div id="hlwrap">${hintsHTML(q)}</div></section>
-  ${v.me.est != null ? `<button class="estpill rise d2" id="bEst"><span><span class="sub" style="font-size:13px;display:block">Deine Schätzung</span><span class="v num ${showEst ? '' : 'blur'}" id="estv">${fmt(v.me.est)} ${esc(q.u || '')}</span></span><span class="sub" style="font-size:13px" id="estlbl">${showEst ? 'Verstecken' : 'Antippen zum Zeigen'}</span></button>` : ''}
+  ${v.me.est != null ? `<button class="estpill rise d2" id="bEst"><span><span class="sub" style="font-size:13px;display:block">Deine Schätzung</span><span class="v num ${showEst ? '' : 'blur'}" id="estv">${fmtA(v.me.est, q)} ${esc(q.u || '')}</span></span><span class="sub" style="font-size:13px" id="estlbl">${showEst ? 'Verstecken' : 'Antippen zum Zeigen'}</span></button>` : ''}
   <section class="glass card rise d3"><div class="potline"><span>Pot <b class="num" id="pp">${fmt(v.pot)}</b></span><span>Höchster Einsatz <b class="num" id="pcb">${fmt(v.cb)}</b></span></div><div class="plist" id="pl"></div></section>`;
 }
 function updateBet(v) {
@@ -168,6 +170,8 @@ function updateBet(v) {
     return `<div class="prow ${p.id === v.cur ? 'turn' : ''} ${p.folded ? 'fold' : ''}">${avatar(p)}<span class="n">${esc(p.name)}${p.id === v.me.id ? ' (du)' : ''}</span>${p.bet ? `<span class="b num">${fmt(p.bet)}</span>` : ''}${t ? `<span class="t">${t}</span>` : ''}<span class="c num">${fmt(p.coins)}</span></div>`;
   }).join('');
 }
+/* Platz schaffen, damit das Bedienfeld unten nichts verdeckt */
+const dockPad = () => { app.style.paddingBottom = Math.max(60, dock.offsetHeight + 24) + 'px'; };
 function renderDock(v) {
   const m = v.me;
   let key = 'none', html = '';
@@ -181,7 +185,7 @@ function renderDock(v) {
         <div class="row2"><button class="btn red big" id="aFold">Aussteigen</button><button class="btn primary big" id="aCall">${callLbl}</button></div>
         ${t.canRaise ? `<button class="btn blue full" id="aRaiseOpen" style="margin-top:10px">Erhöhen …</button>
         <div class="raise" id="rbox" hidden><div class="rv"><span class="sub">Erhöhen auf</span><b class="num" id="rv">${fmt(t.minTo)}</b></div>
-          <input type="range" id="rr" min="${t.minTo}" max="${t.maxTo}" step="${Math.max(1, Math.round(t.bb / 2))}" value="${t.minTo}" aria-label="Betrag">
+          <input type="range" id="rr" min="${t.minTo}" max="${t.maxTo}" step="1" data-st="${Math.max(1, Math.round(t.bb / 2))}" value="${t.minTo}" aria-label="Betrag">
           <div class="quick"><button class="btn small" data-q="${t.minTo}">Min</button><button class="btn small" data-q="${Math.min(t.maxTo, Math.max(t.minTo, v.cb + Math.round(t.pot / 2)))}">½ Pot</button><button class="btn small" data-q="${Math.min(t.maxTo, Math.max(t.minTo, v.cb + t.pot))}">Pot</button><button class="btn small" data-q="${t.maxTo}">All-in</button></div>
           <button class="btn gold big full" id="aRaise">Erhöhen auf ${fmt(t.minTo)}</button></div>` : ''}
         ${t.need < m.coins ? `<button class="btn small full" id="aAll" style="margin-top:10px;background:transparent;color:var(--sub)">All-in mit ${fmt(m.coins)} Coins</button>` : ''}</div>`;
@@ -190,22 +194,21 @@ function renderDock(v) {
     else { key = 'auto'; html = `<div class="dock-in"><div class="wait"><div><b>Alle sind all-in</b><small>Es wird aufgedeckt – schau auf den großen Bildschirm.</small></div></div></div>`; }
   }
   if (key === dockKey) return;
-  dockKey = key; dock.innerHTML = html;
+  dockKey = key; dock.innerHTML = html; dockPad();
   const isTurn = key.startsWith('turn');
   if (isTurn && !wasTurn) buzz([40, 60, 40]);
   wasTurn = isTurn;
   const rr = $('#rr');
-  if (rr) { const upd = () => { const p = (rr.value - rr.min) / Math.max(1, rr.max - rr.min) * 100; rr.style.setProperty('--p', p + '%'); $('#rv').textContent = fmt(+rr.value); $('#aRaise').textContent = (+rr.value >= +rr.max ? 'All-in · ' : 'Erhöhen auf ') + fmt(+rr.value); }; rr.oninput = upd; upd(); }
+  if (rr) { const upd = () => { const p = (rr.value - rr.min) / Math.max(1, rr.max - rr.min) * 100; rr.style.setProperty('--p', p + '%'); $('#rv').textContent = fmt(+rr.value); $('#aRaise').textContent = (+rr.value >= +rr.max ? 'All-in · ' : 'Erhöhen auf ') + fmt(+rr.value); }; rr.oninput = () => { const st = +rr.dataset.st, v = +rr.value, lo = +rr.min, hi = +rr.max; if (v < hi) rr.value = Math.min(hi, lo + Math.round((v - lo) / st) * st); upd(); }; rr._upd = upd; upd(); }
 }
 
 /* ---------- Auflösung ---------- */
 function viewShowdown(v) {
   const m = v.me, won = v.result?.win?.[m.id] || 0, q = v.q;
-  const wait = Date.now() - sdSince < 7000 && !v.result.foldWin;
-  if (wait) return meHead(v) + `<section class="glass card res rise d1"><div class="tv"></div><p class="big" style="font-size:30px">Schau auf den großen Bildschirm!</p><p class="sub" style="margin-top:8px">Gleich wird aufgedeckt …</p></section>`;
+  if (sdWait(v)) return meHead(v) + `<section class="glass card res rise d1"><div class="tv"></div><p class="big" style="font-size:30px">Schau auf den großen Bildschirm!</p><p class="sub" style="margin-top:8px">Gleich wird aufgedeckt …</p></section>`;
   const d = m.est != null ? Math.abs(m.est - q.a) : null;
   return meHead(v) + `<section class="glass card res rise d1">${won ? `<p class="sub">Du gewinnst</p><p class="big shine num">+${fmt(won)}</p>` : `<p class="sub">Diesmal nicht</p><p class="big num" style="color:var(--sub)">${m.folded ? 'Ausgestiegen' : '–' + fmt(m.total)}</p>`}
-  <p style="margin-top:16px">Richtige Antwort: <b>${fmt(q.a)} ${esc(q.u || '')}</b></p>${m.est != null ? `<p class="sub">Deine Schätzung: ${fmt(m.est)} · daneben um ${fmt(+d.toFixed(2))}</p>` : ''}</section>
+  <p style="margin-top:16px">Richtige Antwort: <b>${fmtA(q.a, q)} ${esc(q.u || '')}</b></p>${m.est != null ? `<p class="sub">Deine Schätzung: ${fmtA(m.est, q)} · daneben um ${fmt(+d.toFixed(2))}</p>` : ''}</section>
   <section class="glass card rise d2"><div class="rank">${v.players.filter(p => !p.left).slice().sort((a, b) => b.coins - a.coins).map((p, i) => `<div class="${p.id === m.id ? 'me' : ''}"><span class="p">${i + 1}.</span>${avatar(p)}<span class="n">${esc(p.name)}</span><span class="num">${fmt(p.coins)}</span></div>`).join('')}</div></section>`;
 }
 function viewEnd(v) {
@@ -223,11 +226,11 @@ function render() {
   else if (v.phase === 'lobby') key = 'lobby' + v.players.filter(p => !p.left).map(p => p.id).join(',') + v.isHost;
   else if (v.phase === 'estimate') key = `est${v.qi}|${v.q.q}|${m.est}|${editing}|${m.folded}|${m.coins}`;
   else if (v.phase === 'bet') key = `bet${v.qi}|${m.est}|${showEst}`;
-  else if (v.phase === 'showdown') key = `sd${v.qi}|${Date.now() - sdSince < 7000}`;
+  else if (v.phase === 'showdown') key = `sd${v.qi}|${sdWait(v)}`;
   else key = 'end' + v.seq;
   if (v.phase === 'showdown' && !built.startsWith('sd' + v.qi)) {
-    sdSince = Date.now(); key = `sd${v.qi}|true`; clearTimeout(sdTimer);
-    sdTimer = setTimeout(() => { built = ''; render(); }, 7100);
+    sdSince = Date.now(); key = `sd${v.qi}|${sdWait(v)}`; clearTimeout(sdTimer);
+    sdTimer = setTimeout(() => { render(); }, revealMs(v) + 100);
     buzz(30);
   }
   if (v.phase !== 'estimate') editing = false;
@@ -240,7 +243,7 @@ function render() {
     }
   }
   if (m) {
-    countTo($('#mc'), m.coins);
+    countTo($('#mc'), shownCoins(v));
     const sub = $('#mesub'); if (sub) sub.textContent = m.total ? `Im Pot: ${fmt(m.total)}` : (v.phase === 'lobby' ? '' : `Frage ${v.qi + 1} von ${v.deckLen}`);
     if (v.phase === 'bet') updateBet(v);
     if (v.phase === 'estimate') { const w = $('#estwait'); if (w) { const a = v.players.filter(p => !p.folded && !p.out); w.textContent = `${a.filter(p => p.hasEst).length} von ${a.length} haben geschätzt`; } }
@@ -270,18 +273,18 @@ document.addEventListener('submit', async e => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.rejoin) { const r = await post('/api/join', { rejoin: +b.dataset.rejoin }); if (r.error) return island(r.error); setToken(r.token); built = ''; start(); return; }
-  if (b.dataset.q) { const rr = $('#rr'); rr.value = b.dataset.q; rr.oninput(); return; }
+  if (b.dataset.q) { const rr = $('#rr'); rr.value = b.dataset.q; rr._upd(); return; }
   if (b.dataset.ha != null) { const a = hostActions(V)[+b.dataset.ha]; $$('.sheet-bg').forEach(x => x.remove()); return act(a.type, a.extra || {}); }
   switch (b.id) {
     case 'bStart': act('start'); break;
     case 'bLeave': setToken(''); built = ''; start(); break;
     case 'bEdit': editing = true; render(); break;
     case 'bEst': showEst = !showEst; $('#estv').classList.toggle('blur', !showEst); $('#estlbl').textContent = showEst ? 'Verstecken' : 'Antippen zum Zeigen'; built = `bet${V.qi}|${V.me.est}|${showEst}`; break;
-    case 'aFold': buzz(15); act('fold'); break;
-    case 'aCall': buzz(15); act('call'); break;
-    case 'aAll': if (b.dataset.sure) { buzz([20, 40, 20]); act('allin'); } else { b.dataset.sure = 1; b.textContent = 'Wirklich all-in? Nochmal tippen'; b.style.color = 'var(--gold)'; } break;
-    case 'aRaiseOpen': { const box = $('#rbox'); box.hidden = !box.hidden; b.hidden = true; break; }
-    case 'aRaise': { buzz(15); const v = +$('#rr').value; act(v >= +$('#rr').max ? 'allin' : 'raise', { to: v }); break; }
+    case 'aFold': buzz(15); act('fold', { k: V.me.turn?.k }); break;
+    case 'aCall': buzz(15); act('call', { k: V.me.turn?.k }); break;
+    case 'aAll': if (b.dataset.sure) { buzz([20, 40, 20]); act('allin', { k: V.me.turn?.k }); } else { b.dataset.sure = 1; b.textContent = 'Wirklich all-in? Nochmal tippen'; b.style.color = 'var(--gold)'; } break;
+    case 'aRaiseOpen': { const box = $('#rbox'); box.hidden = false; b.hidden = true; dockPad(); break; }
+    case 'aRaise': { buzz(15); const v = +$('#rr').value; act(v >= +$('#rr').max ? 'allin' : 'raise', { to: v, k: V.me.turn?.k }); break; }
     case 'bHost': hostSheet(); break;
   }
 });
@@ -292,6 +295,7 @@ function hostSheet() {
   document.body.appendChild(bg);
   bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-close]')) bg.remove(); });
 }
+keepAwake();
 start();
 }
 </script>

@@ -44,7 +44,7 @@ def fresh():
     return {"phase": "lobby", "settings": default_settings(), "players": [],
             "deck": [], "qi": -1, "dealer": -1, "sbi": -1, "bbi": -1,
             "cb": 0, "minr": 0, "cur": -1, "stage": 0, "result": None,
-            "events": [], "seq": 0, "nextId": 1, "hostKey": ""}
+            "events": [], "seq": 0, "nextId": 1, "hostKey": "", "used": []}
 
 
 # Im Internet (z. B. Render.com): öffentliche Adresse; Spielleitung nur mit Schlüssel
@@ -154,17 +154,42 @@ def add_player(name):
     return p
 
 
+def pick_builtin(n):
+    """Bunte Mischung: reihum aus allen Kategorien, Weihnachten ist immer dabei.
+    Fragen aus früheren Runden kommen erst wieder, wenn der Vorrat leer ist."""
+    if n <= 0:
+        return []
+    pool = [q for q in QUESTIONS if q["q"] not in S["used"]]
+    if len(pool) < n:
+        S["used"] = []
+        pool = QUESTIONS[:]
+    random.shuffle(pool)
+    by = {}
+    for q in pool:
+        by.setdefault(q.get("c", ""), []).append(q)
+    cats = list(by)
+    random.shuffle(cats)
+    cats.sort(key=lambda c: c != "Weihnachten")
+    out = []
+    while len(out) < n and any(by.values()):
+        for c in cats:
+            if len(out) < n and by[c]:
+                out.append(by[c].pop())
+    return out
+
+
 def start_game():
     st = S["settings"]
     S["players"] = [p for p in P() if not p["left"]]
     if len(P()) < 2:
         return "Ihr braucht mindestens 2 Mitspieler."
     custom = parse_custom(st.get("custom"))
-    builtin = QUESTIONS[:]
-    random.shuffle(builtin)
-    deck = custom if (st.get("onlyCustom") and custom) else custom + builtin
-    rounds = max(1, min(int(st.get("rounds") or 10), len(deck)))
-    deck = deck[:rounds]
+    random.shuffle(custom)
+    only = bool(st.get("onlyCustom") and custom)
+    rounds = max(1, min(int(st.get("rounds") or 10), len(custom) + (0 if only else len(QUESTIONS))))
+    deck = custom[:rounds]
+    if not only:
+        deck += pick_builtin(rounds - len(deck))
     random.shuffle(deck)
     S["deck"] = deck
     for p in P():
@@ -184,6 +209,7 @@ def start_hand():
         event("end", text="Das Spiel ist vorbei!")
         return
     S["qi"] += 1
+    S["used"].append(S["deck"][S["qi"]]["q"])
     S["stage"], S["result"], S["cur"], S["sbi"], S["bbi"] = 0, None, -1, -1, -1
     for p in P():
         p.update(bet=0, total=0, folded=p["out"], allin=False, est=None, acted=False)
@@ -300,11 +326,11 @@ def end_street(fold_win):
 
 
 def schedule_auto():
-    seq = S["seq"]
+    qi, stage = S["qi"], S["stage"]
 
     def run():
         with LOCK:
-            if S["seq"] == seq and S["phase"] == "bet" and S["cur"] == -1:
+            if S["qi"] == qi and S["stage"] == stage and S["phase"] == "bet" and S["cur"] == -1:
                 end_street(False)
                 changed()
     t = threading.Timer(4.0, run)
@@ -320,6 +346,12 @@ def showdown(fold_win):
     def dist(i):
         e = pl[i]["est"]
         return float("inf") if e is None else abs(e - Q["a"])
+    # Einsatz, den niemand mitgehen konnte, geht zurück
+    ti = max(range(len(pl)), key=lambda i: pl[i]["total"])
+    second = max([p["total"] for i, p in enumerate(pl) if i != ti], default=0)
+    if pl[ti]["total"] > second and not pl[ti]["folded"]:
+        pl[ti]["coins"] += pl[ti]["total"] - second
+        pl[ti]["total"] = second
     win = [0] * len(pl)
     levels = sorted({p["total"] for p in pl if p["total"] > 0})
     prev = 0
@@ -339,6 +371,12 @@ def showdown(fold_win):
     S["phase"], S["stage"], S["cur"] = "showdown", 3, -1
     names = " & ".join(pl[i]["name"] for i, w in enumerate(win) if w)
     event("showdown", text=f"{names} gewinnt!")
+
+
+def turn_key():
+    """Kennung des aktuellen Zugs: verspätete oder doppelte Tipps zählen nicht für den nächsten Zug."""
+    bet = P()[S["cur"]]["bet"] if S["cur"] >= 0 else 0
+    return ".".join(str(x) for x in (S["qi"], S["stage"], S["cb"], bet, sum(p["total"] for p in P())))
 
 
 # ---------------------------------------------------------------- views
@@ -385,7 +423,7 @@ def view(pid, local):
             max_to = me["bet"] + me["coins"]
             min_to = min(max_to, S["cb"] + S["minr"])
             m["turn"] = {"need": need, "minTo": min_to, "maxTo": max_to, "pot": pot,
-                         "canRaise": me["coins"] > need and max_to > min_to, "bb": bb}
+                         "canRaise": me["coins"] > need and max_to > min_to, "bb": bb, "k": turn_key()}
         v["me"] = m
     return v
 
@@ -420,6 +458,15 @@ HOST_ACTS = {"start", "next", "settings", "kick", "undo", "force", "actFor",
 
 
 def handle(body, local):
+    before = len(HISTORY), HISTORY[-1] if HISTORY else None
+    err = _handle(body, local)
+    # Fehlgeschlagene Aktion: keinen leeren Rückgängig-Schritt übrig lassen
+    if err and HISTORY and HISTORY[-1] is not before[1]:
+        HISTORY.pop()
+    return err
+
+
+def _handle(body, local):
     global S
     t = body.get("type")
     me = by_token(body.get("token"))
@@ -432,11 +479,12 @@ def handle(body, local):
         if v is None:
             return "Bitte gib eine Zahl ein."
         first = me["est"] is None
+        if first and all(p is me or p["folded"] or p["est"] is not None for p in P()):
+            snapshot()
         me["est"] = v
         if first:
             event("est", me["id"], f"{me['name']} hat geschätzt")
         if all_estimated():
-            snapshot()
             start_betting()
         return None
     if t in ("fold", "call", "raise", "allin"):
@@ -445,6 +493,8 @@ def handle(body, local):
         i = P().index(me)
         if S["phase"] != "bet" or S["cur"] != i:
             return "Du bist gerade nicht dran."
+        if body.get("k") is not None and body["k"] != turn_key():
+            return "Das hat sich überschnitten. Bitte nochmal tippen."
         if t == "raise":
             to = parse_num(body.get("to"))
             min_to = min(me["bet"] + me["coins"], S["cb"] + S["minr"])
@@ -507,6 +557,8 @@ def handle(body, local):
     elif t == "force":
         if ph != "estimate":
             return "Gerade wird nicht geschätzt."
+        if sum(1 for p in P() if not p["folded"] and p["est"] is not None) < 2:
+            return "Mindestens zwei müssen geschätzt haben."
         for p in P():
             if not p["folded"] and p["est"] is None:
                 p["folded"] = True
@@ -516,10 +568,12 @@ def handle(body, local):
         if ph != "estimate":
             return "Nur während der Schätzphase."
         used = {d["q"] for d in S["deck"]}
-        pool = [q for q in QUESTIONS if q["q"] not in used]
+        pool = [q for q in QUESTIONS if q["q"] not in used and q["q"] not in S["used"]] \
+            or [q for q in QUESTIONS if q["q"] not in used]
         if not pool:
             return "Keine weiteren Fragen übrig."
         S["deck"][S["qi"]] = random.choice(pool)
+        S["used"].append(S["deck"][S["qi"]]["q"])
         for p in P():
             p["est"] = None
         event("question", text="Neue Frage")
@@ -550,7 +604,11 @@ def handle(body, local):
                 if ph == "estimate" and all_estimated():
                     start_betting()
                 elif ph == "bet":
-                    pick_next()
+                    if S["cur"] >= 0:
+                        S["cur"] -= 1  # wer dran ist, bleibt dran
+                        pick_next()
+                    elif sum(1 for x in P() if not x["folded"]) <= 1:
+                        end_street(True)
         if p["host"] and not any(q["host"] for q in P() if q is not p and not q["left"]):
             nxt = next((q for q in P() if q is not p and not q["left"]), None)
             if nxt:
@@ -571,9 +629,9 @@ def handle(body, local):
         S.update(phase="lobby", deck=[], qi=-1, dealer=-1, sbi=-1, bbi=-1, cur=-1, stage=0, result=None)
         event("lobby", text="Neue Runde – alle zurück in die Lobby")
     elif t == "reset":
-        seq, key = S["seq"], S.get("hostKey", "")
+        seq, key, used = S["seq"], S.get("hostKey", ""), S["used"]
         S = fresh()
-        S["seq"], S["hostKey"] = seq, key
+        S["seq"], S["hostKey"], S["used"] = seq, key, used
         HISTORY.clear()
         event("reset", text="Alles zurückgesetzt")
     return None
@@ -725,6 +783,8 @@ def main():
             S = base
         except (OSError, ValueError):
             pass
+    if S["phase"] == "bet" and S["cur"] == -1:
+        schedule_auto()
     port = int(os.environ.get("PORT", "8000"))
     srv = None
     for p in range(port, port + 20):

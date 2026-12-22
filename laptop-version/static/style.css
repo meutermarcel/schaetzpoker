@@ -6,6 +6,7 @@
   --r:28px;--spring:cubic-bezier(.34,1.56,.64,1);--ease:cubic-bezier(.22,.9,.24,1);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI Variable Display","Segoe UI",Inter,Roboto,"Helvetica Neue",system-ui,sans-serif;
 }
+[hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:17px/1.45 var(--font);-webkit-font-smoothing:antialiased;overflow-x:clip;letter-spacing:-.011em}
@@ -79,7 +80,7 @@ label{font-size:14px;color:var(--sub);font-weight:600;display:block;margin:14px 
 .typing{display:inline-flex;gap:5px}.typing i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:dots 1.3s infinite}
 .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
 
-.gradtext{background:linear-gradient(180deg,#fff 20%,#ffd98a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gradtext{padding-bottom:.16em;margin-bottom:-.16em;background:linear-gradient(180deg,#fff 20%,#ffd98a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .shine{background:linear-gradient(100deg,#fff 30%,#ffe08a 45%,#fff 60%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 4s linear infinite}
 
 .flycoin{position:fixed;z-index:60;width:34px;height:34px;pointer-events:none;margin:-17px 0 0 -17px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}

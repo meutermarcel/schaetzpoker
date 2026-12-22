@@ -3,6 +3,18 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => n == null ? '–' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+/* Jahreszahlen ohne Tausenderpunkt: 1969 statt 1.969 */
+const isYearQ = q => !!q && !q.u && /welchem Jahr|Jahreszahl|^Wann\b/.test(q.q || '');
+const fmtA = (n, q) => n == null ? '–' : isYearQ(q) ? String(+Number(n).toFixed(2)).replace('.', ',') : fmt(n);
+/* So lange dauert die Auflösung am großen Bildschirm – das Handy verrät vorher nichts */
+const revealMs = v => 2600 + v.players.filter(p => p.est != null && !p.left).length * 900;
+/* Bildschirm wach halten, solange die Seite offen ist */
+function keepAwake() {
+  let lock = null;
+  const get = async () => { if (document.hidden || (lock && !lock.released)) return; try { lock = await navigator.wakeLock.request('screen'); } catch (e) { } };
+  if (!navigator.wakeLock) return;
+  get(); document.addEventListener('visibilitychange', get); document.addEventListener('click', get);
+}
 const initials = n => String(n || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const avatar = (p, size) => `<span class="av" style="--c:${esc(p.color)}${size ? `;width:${size}px;height:${size}px;font-size:${Math.round(size * .4)}px` : ''}">${esc(initials(p.name))}</span>`;
 const COIN = '<svg class="coin" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="cg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffd60a"/><stop offset="1" stop-color="#d18f00"/></radialGradient></defs><circle cx="16" cy="17.5" r="13.5" fill="#9a6400"/><circle cx="16" cy="15" r="13.5" fill="url(#cg)"/><circle cx="16" cy="15" r="9.2" fill="none" stroke="#c98a00" stroke-width="1.6"/><path d="M16 9.5v11M12.8 12.2h4.6a2 2 0 010 4h-2.8a2 2 0 000 4h4.6" stroke="#a86f00" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>';
@@ -12,19 +24,19 @@ async function post(path, body) {
   try {
     const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return await r.json();
-  } catch (e) { return { error: 'Keine Verbindung zum Spiel. Ist der Laptop noch an?' }; }
+  } catch (e) { return { error: 'Keine Verbindung zum Spiel. Bitte gleich nochmal versuchen.' }; }
 }
 
 function connect(url, onState, onConn) {
-  let es;
+  let es, closed = false, t;
   const open = () => {
     es = new EventSource(url);
     es.onopen = () => onConn && onConn(true);
     es.onmessage = e => { try { onState(JSON.parse(e.data)); } catch (err) { console.error(err); } };
-    es.onerror = () => { onConn && onConn(false); };
+    es.onerror = () => { onConn && onConn(false); if (es.readyState === 2 && !closed) { clearTimeout(t); t = setTimeout(open, 3000); } };
   };
   open();
-  return { close: () => es && es.close() };
+  return { close: () => { closed = true; clearTimeout(t); es && es.close(); } };
 }
 
 /* Mitteilung oben wie die Dynamic Island */

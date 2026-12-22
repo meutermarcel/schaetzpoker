@@ -3,7 +3,7 @@
 const Engine = (() => {
   const COLORS = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#64D2FF', '#0A84FF', '#BF5AF2', '#FF375F', '#AC8E68', '#5E5CE6', '#66D4CF', '#FF6482'];
   const defaultSettings = () => ({ coins: 1000, sb: 10, every: 4, rounds: 10, custom: '', onlyCustom: false });
-  const fresh = () => ({ phase: 'lobby', settings: defaultSettings(), players: [], deck: [], qi: -1, dealer: -1, sbi: -1, bbi: -1, cb: 0, minr: 0, cur: -1, stage: 0, result: null, events: [], seq: 0, nextId: 1 });
+  const fresh = () => ({ phase: 'lobby', settings: defaultSettings(), players: [], deck: [], qi: -1, dealer: -1, sbi: -1, bbi: -1, cb: 0, minr: 0, cur: -1, stage: 0, result: null, events: [], seq: 0, nextId: 1, used: [] });
   let S = fresh(), HISTORY = [], autoT = null;
   const seen = {};
   const E = { url: '', onAuto: () => { } };
@@ -58,14 +58,26 @@ const Engine = (() => {
     event('join', id, `${name} ist dabei`);
     return p;
   }
+  /* Bunte Mischung: reihum aus allen Kategorien, Weihnachten ist immer dabei.
+     Fragen aus früheren Runden kommen erst wieder, wenn der Vorrat leer ist. */
+  function pickBuiltin(n) {
+    if (n <= 0) return [];
+    let pool = QUESTIONS.filter(q => !S.used.includes(q.q));
+    if (pool.length < n) { S.used = []; pool = QUESTIONS.slice(); }
+    const by = {};
+    shuffle(pool.slice()).forEach(q => (by[q.c || ''] = by[q.c || ''] || []).push(q));
+    const cats = shuffle(Object.keys(by)).sort((a, b) => (b === 'Weihnachten') - (a === 'Weihnachten')), out = [];
+    while (out.length < n && cats.some(c => by[c].length)) for (const c of cats) if (out.length < n && by[c].length) out.push(by[c].pop());
+    return out;
+  }
   function startGame() {
     const st = S.settings;
     S.players = P().filter(p => !p.left);
     if (P().length < 2) return 'Ihr braucht mindestens 2 Mitspieler.';
-    const custom = parseCustom(st.custom), builtin = shuffle(QUESTIONS.slice());
-    let deck = st.onlyCustom && custom.length ? custom : [...custom, ...builtin];
-    const rounds = Math.max(1, Math.min(+st.rounds || 10, deck.length));
-    S.deck = shuffle(deck.slice(0, rounds));
+    const custom = shuffle(parseCustom(st.custom)), only = st.onlyCustom && custom.length;
+    const rounds = Math.max(1, Math.min(+st.rounds || 10, custom.length + (only ? 0 : QUESTIONS.length)));
+    const own = custom.slice(0, rounds);
+    S.deck = shuffle([...own, ...(only ? [] : pickBuiltin(rounds - own.length))]);
     P().forEach(p => p.coins = Math.max(10, +st.coins || 1000));
     S.qi = -1; S.dealer = -1;
     event('start', null, 'Das Spiel beginnt!');
@@ -75,7 +87,7 @@ const Engine = (() => {
   function startHand() {
     P().forEach(p => p.out = p.coins <= 0 || p.left);
     if (S.qi + 1 >= S.deck.length || P().filter(p => !p.out).length < 2) { S.phase = 'end'; event('end', null, 'Das Spiel ist vorbei!'); return; }
-    S.qi++; Object.assign(S, { stage: 0, result: null, cur: -1, sbi: -1, bbi: -1 });
+    S.qi++; S.used.push(S.deck[S.qi].q); Object.assign(S, { stage: 0, result: null, cur: -1, sbi: -1, bbi: -1 });
     P().forEach(p => Object.assign(p, { bet: 0, total: 0, folded: p.out, allin: false, est: null, acted: false }));
     S.dealer = nextIdx(S.dealer, p => !p.out);
     S.phase = 'estimate';
@@ -141,16 +153,19 @@ const Engine = (() => {
     S.cur = nextIdx(S.dealer, canAct);
   }
   function scheduleAuto() {
-    const seq = S.seq;
+    const qi = S.qi, stage = S.stage;
     clearTimeout(autoT);
     autoT = setTimeout(() => {
-      if (S.seq === seq && S.phase === 'bet' && S.cur === -1) { endStreet(false); E.onAuto(); }
+      if (S.qi === qi && S.stage === stage && S.phase === 'bet' && S.cur === -1) { endStreet(false); E.onAuto(); }
     }, 4000);
   }
   function showdown(foldWin) {
     const Q = S.deck[S.qi], pl = P();
     const inHand = pl.map((p, i) => i).filter(i => !pl[i].folded);
     const dist = i => pl[i].est == null ? Infinity : Math.abs(pl[i].est - Q.a);
+    // Einsatz, den niemand mitgehen konnte, geht zurück
+    const tot = pl.map(p => p.total), top = Math.max(...tot), ti = tot.indexOf(top), second = Math.max(0, ...tot.filter((_, i) => i !== ti));
+    if (top > second && !pl[ti].folded) { pl[ti].coins += top - second; pl[ti].total = second; }
     const win = pl.map(() => 0);
     const levels = [...new Set(pl.map(p => p.total).filter(t => t > 0))].sort((a, b) => a - b);
     let prev = 0;
@@ -168,6 +183,9 @@ const Engine = (() => {
     S.phase = 'showdown'; S.stage = 3; S.cur = -1;
     event('showdown', null, pl.filter((p, i) => win[i]).map(p => p.name).join(' & ') + ' gewinnt!');
   }
+
+  /* Kennung des aktuellen Zugs: verspätete oder doppelte Tipps zählen nicht für den nächsten Zug */
+  const turnKey = () => [S.qi, S.stage, S.cb, P()[S.cur] ? P()[S.cur].bet : 0, P().reduce((s, p) => s + p.total, 0)].join('.');
 
   /* ---------- Ansichten ---------- */
   function view(pid, local) {
@@ -195,7 +213,7 @@ const Engine = (() => {
       const m = { id: me.id, name: me.name, color: me.color, coins: me.coins, est: me.est, folded: me.folded, out: me.out, bet: me.bet, total: me.total, allin: me.allin };
       if (ph === 'bet' && S.cur === i) {
         const need = S.cb - me.bet, maxTo = me.bet + me.coins, minTo = Math.min(maxTo, S.cb + S.minr);
-        m.turn = { need, minTo, maxTo, pot, canRaise: me.coins > need && maxTo > minTo, bb: blinds()[1] };
+        m.turn = { need, minTo, maxTo, pot, canRaise: me.coins > need && maxTo > minTo, bb: blinds()[1], k: turnKey() };
       }
       v.me = m;
     }
@@ -207,10 +225,11 @@ const Engine = (() => {
   const HOST = new Set(['start', 'next', 'settings', 'kick', 'undo', 'force', 'actFor', 'skipq', 'end', 'lobby', 'reset', 'host', 'continue']);
   function handle(body, local) {
     const r = { error: null, changed: true, gone: [] };
-    const err = m => { r.error = m; return r; };
+    let snapped = false;
+    const err = m => { if (snapped) HISTORY.pop(); r.error = m; return r; };
     const t = body.type, me = byToken(body.token);
     if (me) seen[me.id] = Date.now();
-    if (t === 'ping') { r.changed = !me ? false : false; return r; }
+    if (t === 'ping') { r.changed = false; return r; }
     if (t === 'join') {
       if (typeof body.token !== 'string' || body.token.length < 8) return err('Ungültige Anmeldung.');
       if (me) return r;
@@ -233,15 +252,17 @@ const Engine = (() => {
       const v = parseNum(body.value);
       if (v == null) return err('Bitte gib eine Zahl ein.');
       const first = me.est == null;
+      if (first && P().every(p => p === me || p.folded || p.est != null)) snapshot();
       me.est = v;
       if (first) event('est', me.id, `${me.name} hat geschätzt`);
-      if (allEstimated()) { snapshot(); startBetting(); }
+      if (allEstimated()) startBetting();
       return r;
     }
     if (['fold', 'call', 'raise', 'allin'].includes(t)) {
       if (!me) return err('Du bist nicht im Spiel.');
       const i = P().indexOf(me);
       if (S.phase !== 'bet' || S.cur !== i) return err('Du bist gerade nicht dran.');
+      if (body.k != null && body.k !== turnKey()) return err('Das hat sich überschnitten. Bitte nochmal tippen.');
       let kind = t, to = null;
       if (t === 'raise') {
         to = parseNum(body.to);
@@ -275,18 +296,22 @@ const Engine = (() => {
       event('undo', null, 'Rückgängig gemacht');
       return r;
     }
-    snapshot();
-    if (t === 'start') { if (ph !== 'lobby') return err('Das Spiel läuft schon.'); const e = startGame(); if (e) { HISTORY.pop(); return err(e); } }
+    snapshot(); snapped = true;
+    if (t === 'start') { if (ph !== 'lobby') return err('Das Spiel läuft schon.'); const e = startGame(); if (e) return err(e); }
     else if (t === 'next') { if (ph !== 'showdown') return err('Die Runde ist noch nicht vorbei.'); startHand(); }
     else if (t === 'force') {
       if (ph !== 'estimate') return err('Gerade wird nicht geschätzt.');
+      if (P().filter(p => !p.folded && p.est != null).length < 2) return err('Mindestens zwei müssen geschätzt haben.');
       P().forEach(p => { if (!p.folded && p.est == null) { p.folded = true; event('fold', p.id, `${p.name} setzt diese Frage aus`); } });
       startBetting();
     } else if (t === 'skipq') {
       if (ph !== 'estimate') return err('Nur während der Schätzphase.');
-      const used = new Set(S.deck.map(d => d.q)), pool = QUESTIONS.filter(q => !used.has(q.q));
+      const used = new Set(S.deck.map(d => d.q));
+      let pool = QUESTIONS.filter(q => !used.has(q.q) && !S.used.includes(q.q));
+      if (!pool.length) pool = QUESTIONS.filter(q => !used.has(q.q));
       if (!pool.length) return err('Keine weiteren Fragen übrig.');
       S.deck[S.qi] = pool[Math.floor(Math.random() * pool.length)];
+      S.used.push(S.deck[S.qi].q);
       P().forEach(p => p.est = null);
       event('question', null, 'Neue Frage');
     } else if (t === 'actFor') {
@@ -306,7 +331,10 @@ const Engine = (() => {
         else {
           p.folded = true; p.out = true;
           if (ph === 'estimate' && allEstimated()) startBetting();
-          else if (ph === 'bet') pickNext();
+          else if (ph === 'bet') {
+            if (S.cur >= 0) { S.cur--; pickNext(); }   // wer dran ist, bleibt dran
+            else if (P().filter(x => !x.folded).length <= 1) endStreet(true);
+          }
         }
       }
       if (p.host && !P().some(q => q !== p && q.host && !q.left)) { const n = P().find(q => q !== p && !q.left); if (n) n.host = true; }
@@ -320,8 +348,8 @@ const Engine = (() => {
       Object.assign(S, { phase: 'lobby', deck: [], qi: -1, dealer: -1, sbi: -1, bbi: -1, cur: -1, stage: 0, result: null });
       event('lobby', null, 'Neue Runde – alle zurück in die Lobby');
     } else if (t === 'reset') {
-      const seq = S.seq; r.gone.push(...P().map(p => p.token).filter(Boolean));
-      S = fresh(); S.seq = seq; HISTORY = [];
+      const seq = S.seq, used = S.used; r.gone.push(...P().map(p => p.token).filter(Boolean));
+      S = fresh(); S.seq = seq; S.used = used; HISTORY = [];
       event('reset', null, 'Alles zurückgesetzt');
     }
     return r;
@@ -330,7 +358,7 @@ const Engine = (() => {
   E.handle = handle;
   E.view = view;
   E.state = () => S;
-  E.load = saved => { if (saved && saved.players) S = Object.assign(fresh(), saved); P().forEach(p => seen[p.id] = 0); };
+  E.load = saved => { if (saved && saved.players) S = Object.assign(fresh(), saved); P().forEach(p => seen[p.id] = 0); if (S.phase === 'bet' && S.cur === -1) scheduleAuto(); };
   E.tokens = () => P().filter(p => p.token && !p.left).map(p => ({ id: p.id, token: p.token }));
   E.onlineKey = () => P().map(p => online(p.id) ? 1 : 0).join('');
   E.parseCustom = parseCustom;
