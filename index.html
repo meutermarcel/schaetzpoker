@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schätz-Poker – Großer Bildschirm</title>
-<link rel="stylesheet" href="style.css?v=20261222">
+<link rel="stylesheet" href="style.css?v=20261222b">
 <style>
 html{font-size:clamp(9px,min(1.02vw,1.81vh),44px)}
 body{overflow:hidden}
@@ -69,7 +69,8 @@ body{overflow:hidden}
 .tb .av{width:4.2rem;height:4.2rem;font-size:1.7rem}
 .tb b{font-size:1.6rem;display:block;letter-spacing:-.02em}
 .tb small{font-size:1rem;color:var(--sub)}
-.ring{width:4.6rem;height:4.6rem;flex:none}
+.ring{width:5.6rem;height:5.6rem;flex:none}
+.ring .clk{fill:#fff;font-size:25px;font-weight:700}
 .ring circle{fill:none;stroke-width:8}
 .ring .bgc{stroke:rgba(255,255,255,.1)}
 .ring .fg{stroke:var(--green);stroke-linecap:round;transition:stroke-dashoffset .8s var(--ease);transform:rotate(-90deg);transform-origin:50% 50%}
@@ -162,10 +163,10 @@ if (matchMedia('(max-width:700px) and (pointer:coarse)').matches && !/[?&]tv\b/.
 <div id="conn">Keine Verbindung zum Internet – die Handys sehen gerade nichts Neues</div>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>window.mqtt || document.write('<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"><\/script>')</script>
-<script src="fragen.js?v=20261222"></script>
-<script src="engine.js?v=20261222"></script>
-<script src="net.js?v=20261222"></script>
-<script src="common.js?v=20261222"></script>
+<script src="fragen.js?v=20261222b"></script>
+<script src="engine.js?v=20261222b"></script>
+<script src="net.js?v=20261222b"></script>
+<script src="common.js?v=20261222b"></script>
 <script>
 {
 const stage = $('#stage');
@@ -224,7 +225,7 @@ function updateLobby(v) {
     el.querySelector('small').textContent = (p.host ? 'Spielleitung · ' : '') + (p.online ? 'verbunden' : 'nicht verbunden');
   });
   const st = v.settings || {};
-  $('#lsum').textContent = v.settings ? `${st.rounds} Fragen · ${fmt(st.coins)} Coins pro Person · Blinds ${fmt(st.sb)} / ${fmt(st.sb * 2)}, verdoppeln sich alle ${st.every} Fragen${v.customCount ? ` · ${v.customCount} eigene Fragen` : ''}` : '';
+  $('#lsum').textContent = v.settings ? `${st.endless ? 'Bis nur noch eine Person Coins hat' : st.rounds + ' Fragen'} · ${fmt(st.coins)} Coins pro Person · Blinds ${fmt(st.sb)} / ${fmt(st.sb * 2)}, verdoppeln sich alle ${st.every} Fragen${v.customCount ? ` · ${v.customCount} eigene Fragen` : ''}` : '';
   const k = v.isHost + '|' + (ps.length >= 2);
   if ($('#lpa').dataset.k !== k) {
     $('#lpa').dataset.k = k;
@@ -287,7 +288,7 @@ function patchSeats(v, hideWins) {
 }
 function updateGame(v) {
   const q = v.q || {};
-  $('#gq').textContent = `Frage ${v.qi + 1} von ${v.deckLen}`;
+  $('#gq').textContent = qno(v);
   $('#gb').textContent = `Blinds ${fmt(v.blinds[0])} / ${fmt(v.blinds[1])}`;
   $('#glabel').textContent = `Frage ${v.qi + 1}`;
   if ($('#gtext').textContent !== q.q) $('#gtext').textContent = q.q || '';
@@ -303,10 +304,11 @@ function updateGame(v) {
   if (v.phase === 'estimate') {
     const need = active.length, done = active.filter(p => p.hasEst).length, C = 2 * Math.PI * 40;
     key = 'e';
-    html = `<div class="tb"><svg class="ring" viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="40"/><circle class="fg" id="ringfg" cx="50" cy="50" r="40" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg><div><b>Jetzt schätzen</b><small id="ringtxt"></small></div></div>`;
+    html = `<div class="tb"><svg class="ring" viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="40"/><circle class="fg" id="ringfg" cx="50" cy="50" r="40" stroke-dasharray="${C}" stroke-dashoffset="${C}"/><text class="clk num" x="50" y="59" text-anchor="middle" data-clock="0" data-tick="1"></text></svg><div><b>Jetzt schätzen</b><small id="ringtxt"></small></div></div>`;
     if (tbKey !== key) { $('#turn').innerHTML = html; tbKey = key; }
     requestAnimationFrame(() => { const fg = $('#ringfg'); if (fg) fg.style.strokeDashoffset = C * (1 - (need ? done / need : 0)); });
-    $('#ringtxt').textContent = `${done} von ${need} haben auf dem Handy geschätzt`;
+    $('#ringtxt').textContent = `${done} von ${need} haben auf dem Handy geschätzt` + (timeUp(v) ? ' · Die Zeit ist um!' : '');
+    $$('[data-clock]').forEach(e => e.dataset.clock = v.estEnd || 0); tickClocks();
   } else {
     const cur = v.players.find(p => p.id === v.cur);
     key = 't' + (cur ? cur.id + '|' + v.cb + '|' + cur.bet : 'none');
@@ -422,7 +424,10 @@ function settings() {
       <div><label for="sRounds">Anzahl Fragen</label><input id="sRounds" inputmode="numeric" value="${s.rounds}"></div>
       <div><label for="sSb">Small Blind (Big Blind doppelt)</label><input id="sSb" inputmode="numeric" value="${s.sb}"></div>
       <div><label for="sEvery">Blinds verdoppeln alle … Fragen</label><input id="sEvery" inputmode="numeric" value="${s.every}"></div>
+      <div><label for="sTime">Sekunden zum Schätzen (0 = ohne Uhr)</label><input id="sTime" inputmode="numeric" value="${s.time}"></div>
     </div>
+    <label class="switch">Spielen, bis nur noch eine Person Coins hat <input type="checkbox" id="sEndless" ${s.endless ? 'checked' : ''}></label>
+    <label class="switch">Auch die Schätzungen der Ausgestiegenen zeigen <input type="checkbox" id="sShow" ${s.showAll ? 'checked' : ''}></label>
     <label for="sCustom">Eigene Fragen über die Familie – eine pro Zeile</label>
     <p class="sub" style="margin-bottom:8px"><code>Frage | Hinweis 1 | Hinweis 2 | Antwort | Einheit</code></p>
     <textarea id="sCustom" placeholder="Wie viele Plätzchen hat Oma dieses Jahr gebacken? | Es waren mehr als 200. | Es gab 5 Sorten. | 350 | Plätzchen">${esc(s.custom)}</textarea>
@@ -431,7 +436,8 @@ function settings() {
     <div class="btnrow"><button class="btn primary" data-close>Fertig</button></div></div>`;
   document.body.appendChild(bg);
   let t;
-  const send = () => { clearTimeout(t); t = setTimeout(() => act('settings', { settings: { coins: $('#sCoins').value, rounds: $('#sRounds').value, sb: $('#sSb').value, every: $('#sEvery').value, custom: $('#sCustom').value, onlyCustom: $('#sOnly').checked } }), 350); };
+  // Werte sofort lesen: beim Schließen gibt es die Felder gleich nicht mehr
+  const send = () => { const d = { settings: { coins: $('#sCoins').value, rounds: $('#sRounds').value, sb: $('#sSb').value, every: $('#sEvery').value, time: $('#sTime').value, endless: $('#sEndless').checked, showAll: $('#sShow').checked, custom: $('#sCustom').value, onlyCustom: $('#sOnly').checked } }; clearTimeout(t); t = setTimeout(() => act('settings', d), 350); };
   bg.addEventListener('input', send); bg.addEventListener('change', send);
   const cnt = () => { const n = $('#sCustom').value.split('\n').filter(l => l.split('|').length >= 4 && l.split('|')[0].trim()).length; $('#sCount').textContent = `${n} eigene Fragen erkannt · ${V.builtin} Fragen sind eingebaut`; };
   cnt(); $('#sCustom').addEventListener('input', cnt);
@@ -447,6 +453,7 @@ function fx(e) {
     case 'blinds': (e.pids || []).forEach(id => flyCoins(seatEl(id), pot, 3)); Sound.coin(); island(e.text); break;
     case 'call': case 'raise': case 'allin':
       flyCoins(seat, pot, e.type === 'allin' ? 12 : e.type === 'raise' ? 7 : 4); Sound.coin(); island(e.text); break;
+    case 'gift': flyCoins(seat, seatEl(e.to), 8); Sound.coin(); island(e.text, 4000); break;
     case 'check': Sound.tick(); island(e.text); break;
     case 'fold': Sound.fold(); island(e.text); break;
     case 'hint': Sound.chime(); island(e.text); break;
@@ -526,6 +533,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.sheet-bg').forEach(x => x.remove()); });
 try { Sound.on = localStorage.getItem('sp-sound') !== '0'; } catch (x) { }
+document.addEventListener('timeup', () => { if (V && V.phase === 'estimate') { island('Die Zeit ist um!'); render(); } });
 snow(80); keepAwake();
 window.onQR = () => { qrDrawn = ''; if (V && V.phase === 'lobby') drawQR(V); };
 }

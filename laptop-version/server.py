@@ -17,6 +17,7 @@ import secrets
 import socket
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -36,14 +37,15 @@ URL = ""
 
 
 def default_settings():
-    return {"coins": 1000, "sb": 10, "every": 4, "rounds": 10,
+    return {"coins": 10000, "sb": 10, "every": 4, "rounds": 10,
+            "time": 60, "endless": False, "showAll": False,
             "custom": "", "onlyCustom": False}
 
 
 def fresh():
     return {"phase": "lobby", "settings": default_settings(), "players": [],
             "deck": [], "qi": -1, "dealer": -1, "sbi": -1, "bbi": -1,
-            "cb": 0, "minr": 0, "cur": -1, "stage": 0, "result": None,
+            "cb": 0, "minr": 0, "cur": -1, "stage": 0, "result": None, "estEnd": 0,
             "events": [], "seq": 0, "nextId": 1, "hostKey": "", "used": []}
 
 
@@ -186,18 +188,24 @@ def start_game():
     custom = parse_custom(st.get("custom"))
     random.shuffle(custom)
     only = bool(st.get("onlyCustom") and custom)
-    rounds = max(1, min(int(st.get("rounds") or 10), len(custom) + (0 if only else len(QUESTIONS))))
+    rounds = max(1, min(60 if st.get("endless") else int(st.get("rounds") or 10), len(custom) + (0 if only else len(QUESTIONS))))
     deck = custom[:rounds]
     if not only:
         deck += pick_builtin(rounds - len(deck))
     random.shuffle(deck)
     S["deck"] = deck
     for p in P():
-        p["coins"] = max(10, int(st.get("coins") or 1000))
+        p["coins"] = max(10, int(st.get("coins") or 10000))
     S["qi"], S["dealer"] = -1, -1
     event("start", text="Das Spiel beginnt!")
     start_hand()
     return None
+
+
+def start_clock():
+    """Bedenkzeit: bei der ersten Frage doppelt so lang."""
+    t = int(S["settings"].get("time") or 0)
+    S["estEnd"] = int((time.time() + t * (2 if S["qi"] == 0 else 1)) * 1000) if t > 0 else 0
 
 
 def start_hand():
@@ -215,6 +223,7 @@ def start_hand():
         p.update(bet=0, total=0, folded=p["out"], allin=False, est=None, acted=False)
     S["dealer"] = next_idx(S["dealer"], lambda p: not p["out"])
     S["phase"] = "estimate"
+    start_clock()
     event("question", text=f"Frage {S['qi'] + 1}")
 
 
@@ -322,7 +331,8 @@ def end_street(fold_win):
         S["cur"] = -1
         schedule_auto()
         return
-    S["cur"] = next_idx(S["dealer"], can_act)
+    # In jeder Setzrunde beginnt dieselbe Person: die nach dem Big Blind
+    S["cur"] = next_idx(S["bbi"] if S["bbi"] >= 0 else S["dealer"], can_act)
 
 
 def schedule_auto():
@@ -395,7 +405,10 @@ def view(pid, local):
         return pl[i]["id"] if 0 <= i < len(pl) else None
     sb, bb = blinds()
     pot = sum(p["total"] for p in pl)
-    v = {"phase": ph, "seq": S["seq"], "events": S["events"], "q": q, "qi": S["qi"],
+    show_all = bool(S["settings"].get("showAll"))
+    v = {"now": int(time.time() * 1000), "endless": bool(S["settings"].get("endless")), "showAll": show_all,
+         "estEnd": S["estEnd"] if ph == "estimate" else 0,
+         "phase": ph, "seq": S["seq"], "events": S["events"], "q": q, "qi": S["qi"],
          "deckLen": len(S["deck"]), "stage": S["stage"], "cb": S["cb"], "pot": pot,
          "cur": idof(S["cur"]) if ph == "bet" else None, "dealer": idof(S["dealer"]),
          "sb": idof(S["sbi"]), "bb": idof(S["bbi"]), "blinds": [sb, bb],
@@ -404,7 +417,7 @@ def view(pid, local):
                       "bet": p["bet"], "total": p["total"], "folded": p["folded"],
                       "allin": p["allin"], "out": p["out"], "left": p["left"],
                       "hasEst": p["est"] is not None, "online": online(p["id"]), "host": p["host"],
-                      "est": p["est"] if ph == "showdown" else None} for p in pl]}
+                      "est": p["est"] if ph == "showdown" and (show_all or not p["folded"]) else None} for p in pl]}
     me = next((p for p in pl if p["id"] == pid), None) if pid else None
     v["gone"] = bool(pid) and me is None
     v["isHost"] = bool(local or (me and me["host"]))
@@ -509,6 +522,22 @@ def _handle(body, local):
         snapshot()
         act(i, t, to)
         return None
+    if t == "gift":
+        to = next((p for p in P() if p["id"] == body.get("to") and not p["left"]), None)
+        a = int(parse_num(body.get("amount")) or 0)
+        if not me:
+            return "Du bist nicht im Spiel."
+        if S["phase"] != "showdown":
+            return "Verschenken geht nur zwischen zwei Fragen."
+        if not to or to is me:
+            return "Bitte wähle jemanden aus."
+        if a < 1 or a > me["coins"]:
+            return f"Du kannst 1 bis {fmt(me['coins'])} Coins verschenken."
+        snapshot()
+        me["coins"] -= a
+        to["coins"] += a
+        event("gift", me["id"], f"{me['name']} schenkt {to['name']} {fmt(a)} Coins", to=to["id"])
+        return None
     if t not in HOST_ACTS:
         return "Unbekannte Aktion."
     if not (local or (me and me["host"])):
@@ -524,6 +553,13 @@ def _handle(body, local):
                 v = parse_num(new[k])
                 if v is not None and v >= 1:
                     st[k] = int(v)
+        if "time" in new:
+            v = parse_num(new["time"])
+            if v is not None and v >= 0:
+                st["time"] = min(3600, int(v))
+        for k in ("endless", "showAll"):
+            if k in new:
+                st[k] = bool(new[k])
         if "custom" in new:
             st["custom"] = str(new["custom"])[:20000]
         if "onlyCustom" in new:
@@ -543,6 +579,8 @@ def _handle(body, local):
         old["nextId"] = max(old["nextId"], S["nextId"])
         S = old
         S["seq"] = seq
+        if S["phase"] == "estimate":
+            start_clock()
         event("undo", text="Rückgängig gemacht")
         return None
     snapshot()
@@ -576,6 +614,7 @@ def _handle(body, local):
         S["used"].append(S["deck"][S["qi"]]["q"])
         for p in P():
             p["est"] = None
+        start_clock()
         event("question", text="Neue Frage")
     elif t == "actFor":
         if ph != "bet" or S["cur"] < 0:
@@ -779,7 +818,11 @@ def main():
             with open(SAVEFILE, encoding="utf-8") as f:
                 loaded = json.load(f)
             base = fresh()
+            old = loaded.get("settings") or {}
             base.update(loaded)
+            base["settings"] = {**default_settings(), **old}
+            if "time" not in old and old.get("coins") == 1000:
+                base["settings"]["coins"] = 10000  # alter Standardwert
             S = base
         except (OSError, ValueError):
             pass

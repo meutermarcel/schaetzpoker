@@ -2,8 +2,8 @@
    Gleiche Regeln wie laptop-version/server.py. */
 const Engine = (() => {
   const COLORS = ['#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#64D2FF', '#0A84FF', '#BF5AF2', '#FF375F', '#AC8E68', '#5E5CE6', '#66D4CF', '#FF6482'];
-  const defaultSettings = () => ({ coins: 1000, sb: 10, every: 4, rounds: 10, custom: '', onlyCustom: false });
-  const fresh = () => ({ phase: 'lobby', settings: defaultSettings(), players: [], deck: [], qi: -1, dealer: -1, sbi: -1, bbi: -1, cb: 0, minr: 0, cur: -1, stage: 0, result: null, events: [], seq: 0, nextId: 1, used: [] });
+  const defaultSettings = () => ({ coins: 10000, sb: 10, every: 4, rounds: 10, time: 60, endless: false, showAll: false, custom: '', onlyCustom: false });
+  const fresh = () => ({ phase: 'lobby', settings: defaultSettings(), players: [], deck: [], qi: -1, dealer: -1, sbi: -1, bbi: -1, cb: 0, minr: 0, cur: -1, stage: 0, result: null, estEnd: 0, events: [], seq: 0, nextId: 1, used: [] });
   let S = fresh(), HISTORY = [], autoT = null;
   const seen = {};
   const E = { url: '', onAuto: () => { } };
@@ -75,22 +75,24 @@ const Engine = (() => {
     S.players = P().filter(p => !p.left);
     if (P().length < 2) return 'Ihr braucht mindestens 2 Mitspieler.';
     const custom = shuffle(parseCustom(st.custom)), only = st.onlyCustom && custom.length;
-    const rounds = Math.max(1, Math.min(+st.rounds || 10, custom.length + (only ? 0 : QUESTIONS.length)));
+    const rounds = Math.max(1, Math.min(st.endless ? 60 : +st.rounds || 10, custom.length + (only ? 0 : QUESTIONS.length)));
     const own = custom.slice(0, rounds);
     S.deck = shuffle([...own, ...(only ? [] : pickBuiltin(rounds - own.length))]);
-    P().forEach(p => p.coins = Math.max(10, +st.coins || 1000));
+    P().forEach(p => p.coins = Math.max(10, +st.coins || 10000));
     S.qi = -1; S.dealer = -1;
     event('start', null, 'Das Spiel beginnt!');
     startHand();
     return null;
   }
+  /* Bedenkzeit: bei der ersten Frage doppelt so lang */
+  function startClock() { const t = +S.settings.time || 0; S.estEnd = t > 0 ? Date.now() + t * 1000 * (S.qi === 0 ? 2 : 1) : 0; }
   function startHand() {
     P().forEach(p => p.out = p.coins <= 0 || p.left);
     if (S.qi + 1 >= S.deck.length || P().filter(p => !p.out).length < 2) { S.phase = 'end'; event('end', null, 'Das Spiel ist vorbei!'); return; }
     S.qi++; S.used.push(S.deck[S.qi].q); Object.assign(S, { stage: 0, result: null, cur: -1, sbi: -1, bbi: -1 });
     P().forEach(p => Object.assign(p, { bet: 0, total: 0, folded: p.out, allin: false, est: null, acted: false }));
     S.dealer = nextIdx(S.dealer, p => !p.out);
-    S.phase = 'estimate';
+    S.phase = 'estimate'; startClock();
     event('question', null, `Frage ${S.qi + 1}`);
   }
   const allEstimated = () => P().every(p => p.folded || p.est != null);
@@ -150,7 +152,8 @@ const Engine = (() => {
     S.stage++;
     event('hint', null, ['', 'Hinweis 1 ist da', 'Hinweis 2 ist da', 'Die Antwort ist da'][S.stage], { stage: S.stage });
     if (P().filter(canAct).length < 2) { S.cur = -1; scheduleAuto(); return; }
-    S.cur = nextIdx(S.dealer, canAct);
+    // In jeder Setzrunde beginnt dieselbe Person: die nach dem Big Blind
+    S.cur = nextIdx(S.bbi >= 0 ? S.bbi : S.dealer, canAct);
   }
   function scheduleAuto() {
     const qi = S.qi, stage = S.stage;
@@ -198,11 +201,11 @@ const Engine = (() => {
     const idof = i => i >= 0 && i < pl.length ? pl[i].id : null;
     const pot = pl.reduce((s, p) => s + p.total, 0);
     const v = {
-      phase: ph, seq: S.seq, events: S.events, q, qi: S.qi, deckLen: S.deck.length, stage: S.stage, cb: S.cb, pot,
+      phase: ph, seq: S.seq, events: S.events, q, qi: S.qi, deckLen: S.deck.length, endless: !!S.settings.endless, showAll: !!S.settings.showAll, estEnd: ph === 'estimate' ? S.estEnd : 0, stage: S.stage, cb: S.cb, pot,
       cur: ph === 'bet' ? idof(S.cur) : null, dealer: idof(S.dealer), sb: idof(S.sbi), bb: idof(S.bbi), blinds: blinds(),
       result: S.result, url: E.url, canUndo: HISTORY.length > 0,
       players: pl.map(p => ({ id: p.id, name: p.name, color: p.color, coins: p.coins, bet: p.bet, total: p.total, folded: p.folded,
-        allin: p.allin, out: p.out, left: p.left, hasEst: p.est != null, online: online(p.id), host: p.host, est: ph === 'showdown' ? p.est : null }))
+        allin: p.allin, out: p.out, left: p.left, hasEst: p.est != null, online: online(p.id), host: p.host, est: ph === 'showdown' && (S.settings.showAll || !p.folded) ? p.est : null }))
     };
     const me = pid != null ? pl.find(p => p.id === pid) : null;
     v.isHost = !!(local || (me && me.host));
@@ -274,6 +277,16 @@ const Engine = (() => {
       snapshot(); act(i, kind, to);
       return r;
     }
+    if (t === 'gift') {
+      const to = P().find(p => p.id === body.to && !p.left), a = Math.floor(parseNum(body.amount) || 0);
+      if (!me) return err('Du bist nicht im Spiel.');
+      if (S.phase !== 'showdown') return err('Verschenken geht nur zwischen zwei Fragen.');
+      if (!to || to === me) return err('Bitte wähle jemanden aus.');
+      if (a < 1 || a > me.coins) return err(`Du kannst 1 bis ${nf(me.coins)} Coins verschenken.`);
+      snapshot(); me.coins -= a; to.coins += a;
+      event('gift', me.id, `${me.name} schenkt ${to.name} ${nf(a)} Coins`, { to: to.id });
+      return r;
+    }
     if (!HOST.has(t)) return err('Unbekannte Aktion.');
     if (!(local || (me && me.host))) return err('Das darf nur die Spielleitung.');
     const ph = S.phase;
@@ -281,6 +294,8 @@ const Engine = (() => {
       if (ph !== 'lobby') return err('Einstellungen gehen nur vor dem Spiel.');
       const st = S.settings, n = body.settings || {};
       for (const k of ['coins', 'sb', 'every', 'rounds']) if (k in n) { const v = parseNum(n[k]); if (v != null && v >= 1) st[k] = Math.floor(v); }
+      if ('time' in n) { const v = parseNum(n.time); if (v != null && v >= 0) st.time = Math.min(3600, Math.floor(v)); }
+      for (const k of ['endless', 'showAll']) if (k in n) st[k] = !!n[k];
       if ('custom' in n) st.custom = String(n.custom).slice(0, 20000);
       if ('onlyCustom' in n) st.onlyCustom = !!n.onlyCustom;
       return r;
@@ -293,6 +308,7 @@ const Engine = (() => {
       old.players.forEach(p => { const now = P().find(x => x.id === p.id); if (now) p.token = now.token; });
       old.nextId = Math.max(old.nextId, S.nextId);
       S = old; S.seq = seq;
+      if (S.phase === 'estimate') startClock();
       event('undo', null, 'Rückgängig gemacht');
       return r;
     }
@@ -312,7 +328,7 @@ const Engine = (() => {
       if (!pool.length) return err('Keine weiteren Fragen übrig.');
       S.deck[S.qi] = pool[Math.floor(Math.random() * pool.length)];
       S.used.push(S.deck[S.qi].q);
-      P().forEach(p => p.est = null);
+      P().forEach(p => p.est = null); startClock();
       event('question', null, 'Neue Frage');
     } else if (t === 'actFor') {
       if (ph !== 'bet' || S.cur < 0) return err('Gerade ist niemand dran.');
@@ -358,7 +374,11 @@ const Engine = (() => {
   E.handle = handle;
   E.view = view;
   E.state = () => S;
-  E.load = saved => { if (saved && saved.players) S = Object.assign(fresh(), saved); P().forEach(p => seen[p.id] = 0); if (S.phase === 'bet' && S.cur === -1) scheduleAuto(); };
+  E.load = saved => { if (saved && saved.players) {
+    const old = saved.settings || {};
+    S = Object.assign(fresh(), saved, { settings: { ...defaultSettings(), ...old } });
+    if (old.time === undefined && old.coins === 1000) S.settings.coins = 10000;   // alter Standardwert
+  } P().forEach(p => seen[p.id] = 0); if (S.phase === 'bet' && S.cur === -1) scheduleAuto(); };
   E.tokens = () => P().filter(p => p.token && !p.left).map(p => ({ id: p.id, token: p.token }));
   E.onlineKey = () => P().map(p => online(p.id) ? 1 : 0).join('');
   E.parseCustom = parseCustom;

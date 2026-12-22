@@ -55,6 +55,7 @@ label{font-size:14px;color:var(--sub);font-weight:600;display:block;margin:14px 
   background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--c) 60%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 70%,#000));
   box-shadow:0 6px 18px -6px var(--c),inset 0 -2px 6px rgba(0,0,0,.25)}
 
+.low{color:#ff6961!important;fill:#ff6961!important}
 .coin{width:1em;height:1em;flex:none;vertical-align:-.12em}
 
 /* Dynamic-Island-Mitteilung */

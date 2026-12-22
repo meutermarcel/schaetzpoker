@@ -15,6 +15,24 @@ function keepAwake() {
   if (!navigator.wakeLock) return;
   get(); document.addEventListener('visibilitychange', get); document.addEventListener('click', get);
 }
+/* „Frage 3 von 10“ – ohne Ende nur „Frage 3“ */
+const qno = v => `Frage ${v.qi + 1}` + (v.endless ? '' : ` von ${v.deckLen}`);
+/* Schätz-Uhr: läuft in allen Elementen mit data-clock (Ende laut Uhr der Spielleitung) */
+let clockSkew = 0;
+const clockLeft = end => Math.max(0, Math.ceil((end - (Date.now() - clockSkew)) / 1000));
+const timeUp = v => v.phase === 'estimate' && v.estEnd > 0 && clockLeft(v.estEnd) === 0;
+function tickClocks() {
+  $$('[data-clock]').forEach(el => {
+    const end = +el.dataset.clock;
+    if (!end) { el.textContent = ''; return; }
+    const s = clockLeft(end), txt = s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : (el.dataset.up || '0:00');
+    if (el.textContent === txt) return;
+    el.textContent = txt; el.classList.toggle('low', s <= 10);
+    if (el.dataset.tick && s > 0 && s <= 5) Sound.tick();
+    if (!s && el.dataset.tick) { Sound.fold(); document.dispatchEvent(new Event('timeup')); }
+  });
+}
+setInterval(tickClocks, 250);
 const initials = n => String(n || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const avatar = (p, size) => `<span class="av" style="--c:${esc(p.color)}${size ? `;width:${size}px;height:${size}px;font-size:${Math.round(size * .4)}px` : ''}">${esc(initials(p.name))}</span>`;
 const COIN = '<svg class="coin" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="cg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffd60a"/><stop offset="1" stop-color="#d18f00"/></radialGradient></defs><circle cx="16" cy="17.5" r="13.5" fill="#9a6400"/><circle cx="16" cy="15" r="13.5" fill="url(#cg)"/><circle cx="16" cy="15" r="9.2" fill="none" stroke="#c98a00" stroke-width="1.6"/><path d="M16 9.5v11M12.8 12.2h4.6a2 2 0 010 4h-2.8a2 2 0 000 4h4.6" stroke="#a86f00" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>';
@@ -32,7 +50,7 @@ function connect(url, onState, onConn) {
   const open = () => {
     es = new EventSource(url);
     es.onopen = () => onConn && onConn(true);
-    es.onmessage = e => { try { onState(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+    es.onmessage = e => { try { const v = JSON.parse(e.data); if (v.now) clockSkew = Date.now() - v.now; onState(v); } catch (err) { console.error(err); } };
     es.onerror = () => { onConn && onConn(false); if (es.readyState === 2 && !closed) { clearTimeout(t); t = setTimeout(open, 3000); } };
   };
   open();
@@ -146,12 +164,12 @@ function hostActions(v) {
   const L = [], cur = v.players.find(p => p.id === v.cur);
   const active = v.players.filter(p => !p.left).length;
   if (v.phase === 'lobby') L.push({ label: 'Spiel starten', type: 'start', style: 'primary', disabled: active < 2 });
-  if (v.phase === 'estimate') { L.push({ label: 'Ohne die Fehlenden weiter', type: 'force' }); L.push({ label: 'Andere Frage', type: 'skipq' }); }
+  if (v.phase === 'estimate') { L.push({ label: 'Ohne die Fehlenden weiter', type: 'force', style: timeUp(v) ? 'primary' : '' }); L.push({ label: 'Andere Frage', type: 'skipq' }); }
   if (v.phase === 'bet') {
     if (cur) { L.push({ label: `Für ${cur.name} mitgehen`, type: 'actFor', extra: { kind: 'call' } }); L.push({ label: `Für ${cur.name} aussteigen`, type: 'actFor', extra: { kind: 'fold' } }); }
     else L.push({ label: 'Weiter aufdecken', type: 'continue', style: 'primary' });
   }
-  if (v.phase === 'showdown') L.push({ label: v.qi + 1 >= v.deckLen ? 'Zum Endstand' : 'Nächste Frage', type: 'next', style: 'primary' });
+  if (v.phase === 'showdown') L.push({ label: v.qi + 1 >= v.deckLen || v.players.filter(p => !p.left && p.coins > 0).length < 2 ? 'Zum Endstand' : 'Nächste Frage', type: 'next', style: 'primary' });
   if (v.phase === 'end') L.push({ label: 'Neues Spiel mit allen', type: 'lobby', style: 'primary' });
   if (v.phase !== 'lobby' && v.canUndo) L.push({ label: 'Rückgängig', type: 'undo' });
   return L;
